@@ -1,137 +1,210 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
+import {
+  X,
   CheckCircle,
   PlusCircle,
   UserPlus,
-  Tractor,
-  Layers,
+  Truck,
   MapPin,
-  Phone,
-  Check,
   Settings,
   Plus,
-  UserCheck
+  AlertTriangle
 } from 'lucide-react';
 import { saveSqliteRates, fetchSqliteRates } from '../lib/dbService';
+import { BILLING_UNITS, IMPLEMENTS_BY_CATEGORY, ALL_IMPLEMENTS, getUnitSuffix } from '../data/catalog';
 
-export default function AddJobModal({ 
-  isOpen, 
-  onClose, 
-  machines = [], 
-  customers = [], 
-  drivers = [], 
+export default function AddJobModal({
+  isOpen,
+  onClose,
+  machines = [],
+  customers = [],
+  drivers = [],
+  prefillData = null,
   onSaveJob,
   onAddCustomer,
   onAddMachine,
   onAddDriver
 }) {
-  // Default Standard Rates State (load from localStorage / SQLite)
   const [defaultRates, setDefaultRates] = useState({
-    'Per Hour': 900,
+    'Per Hour': 1100,
     'Per Acre': 1400,
-    'Per Trip': 600,
-    'Flat Rate': 2500
+    'Per Bigha': 950,
+    'Per Trip': 850,
+    'Per Cu.M / Brass': 420,
+    'Per Ton': 320,
+    'Per KM': 48,
+    'Per Shift': 8500,
+    'Flat Rate': 3500
   });
 
   const [isRateSettingsOpen, setIsRateSettingsOpen] = useState(false);
   const [tempDefaultRates, setTempDefaultRates] = useState({ ...defaultRates });
 
-  // Main Form States
   const [customerId, setCustomerId] = useState(customers[0]?.id || '');
   const [machineId, setMachineId] = useState(machines[0]?.id || '');
   const [driverName, setDriverName] = useState(drivers[0]?.name || 'Self / Owner Operated');
   const [implement, setImplement] = useState('Rotavator (Shaktiman 7ft)');
   const [billingType, setBillingType] = useState('Per Hour');
-  const [rate, setRate] = useState(900);
+  const [rate, setRate] = useState(1100);
   const [units, setUnits] = useState(4.0);
+  const [advancePaid, setAdvancePaid] = useState(0);
+  const [isPaidFull, setIsPaidFull] = useState(false);
   const [startMeter, setStartMeter] = useState(0);
   const [endMeter, setEndMeter] = useState(4.0);
   const [fieldLocation, setFieldLocation] = useState('');
+  const [challanNo, setChallanNo] = useState('');
+  const [gpsCoords, setGpsCoords] = useState('22.7533° N, 78.3582° E');
+  const [gpsLoading, setGpsLoading] = useState(false);
 
-  // Quick Customer Creation States
+  // Quick Add states
   const [isAddingNewCustomer, setIsAddingNewCustomer] = useState(false);
   const [newCustomerName, setNewCustomerName] = useState('');
   const [newCustomerVillage, setNewCustomerVillage] = useState('');
   const [newCustomerPhone, setNewCustomerPhone] = useState('');
+  const [newCustomerType, setNewCustomerType] = useState('Farmer');
   const [quickAddError, setQuickAddError] = useState('');
-  const [customerSuccessNote, setCustomerSuccessNote] = useState('');
 
-  // Quick Machine Creation States
   const [isAddingNewMachine, setIsAddingNewMachine] = useState(false);
   const [newMachineName, setNewMachineName] = useState('');
   const [newMachineRegNo, setNewMachineRegNo] = useState('');
-  const [newMachineType, setNewMachineType] = useState('Tractor');
+  const [newMachineCat, setNewMachineCat] = useState('Backhoe Loader (JCB)');
   const [newMachineMeter, setNewMachineMeter] = useState(0);
   const [machineError, setMachineError] = useState('');
-  const [machineSuccessNote, setMachineSuccessNote] = useState('');
 
-  // Quick Driver Creation States
   const [isAddingNewDriver, setIsAddingNewDriver] = useState(false);
   const [newDriverName, setNewDriverName] = useState('');
   const [newDriverPhone, setNewDriverPhone] = useState('');
   const [driverError, setDriverError] = useState('');
 
-  // Load standard rates on mount
   useEffect(() => {
     try {
       const saved = localStorage.getItem('tr_standard_rates');
       if (saved) {
         const parsed = JSON.parse(saved);
-        setDefaultRates(parsed);
-        setTempDefaultRates(parsed);
-        if (parsed[billingType]) {
-          setRate(parsed[billingType]);
-        }
+        setDefaultRates(prev => ({ ...prev, ...parsed }));
+        setTempDefaultRates(prev => ({ ...prev, ...parsed }));
       } else {
         fetchSqliteRates().then((res) => {
           if (res) {
-            setDefaultRates(res);
-            setTempDefaultRates(res);
-            if (res[billingType]) setRate(res[billingType]);
+            setDefaultRates(prev => ({ ...prev, ...res }));
+            setTempDefaultRates(prev => ({ ...prev, ...res }));
           }
         });
       }
     } catch (e) {}
   }, []);
 
-  // Sync default machine/customer on open or change
   useEffect(() => {
     if (machines.length > 0 && (!machineId || !machines.some(m => m.id === machineId))) {
-      setMachineId(machines[0].id);
-      const cur = parseFloat(machines[0].currentMeter) || 0;
+      const first = machines[0];
+      setMachineId(first.id);
+      const cur = parseFloat(first.currentMeter) || 0;
       setStartMeter(cur);
-      setEndMeter(cur + units);
+      setEndMeter(parseFloat((cur + units).toFixed(1)));
+      if (first.activeImplement) setImplement(first.activeImplement);
+      if (first.hourlyRate) setRate(first.hourlyRate);
+      if (first.assignedDriver) setDriverName(first.assignedDriver);
     }
     if (customers.length > 0 && (!customerId || !customers.some(c => c.id === customerId))) {
       setCustomerId(customers[0].id);
     }
   }, [machines, customers]);
 
+  useEffect(() => {
+    if (prefillData && isOpen) {
+      if (prefillData.customerId) setCustomerId(prefillData.customerId);
+      if (prefillData.machineId) {
+        setMachineId(prefillData.machineId);
+        const found = machines.find(m => m.id === prefillData.machineId);
+        if (found) {
+          const cur = parseFloat(found.currentMeter) || 0;
+          setStartMeter(cur);
+          setEndMeter(parseFloat((cur + (prefillData.units || 4)).toFixed(1)));
+        }
+      }
+      if (prefillData.implement) setImplement(prefillData.implement);
+      if (prefillData.billingType) setBillingType(prefillData.billingType);
+      if (prefillData.units) setUnits(prefillData.units);
+      if (prefillData.rate) setRate(prefillData.rate);
+      if (prefillData.fieldLocation) setFieldLocation(prefillData.fieldLocation);
+      if (prefillData.driver) setDriverName(prefillData.driver);
+    }
+  }, [prefillData, isOpen]);
+
   if (!isOpen) return null;
 
   const selectedCustomer = customers.find(c => c.id === customerId) || customers[0] || {
     id: 'c-temp',
-    name: 'Customer',
-    village: ''
+    name: 'Walk-in Client',
+    village: '',
+    balance: 0,
+    creditLimit: 50000,
+    trustScore: 85
   };
   const selectedMachine = machines.find(m => m.id === machineId) || machines[0];
+  const categoryImplements = selectedMachine?.category
+    ? (IMPLEMENTS_BY_CATEGORY[selectedMachine.category] || ALL_IMPLEMENTS)
+    : ALL_IMPLEMENTS;
+
   const totalAmount = billingType === 'Flat Rate' ? Math.round(rate) : Math.round(rate * units);
+  const netDueAfterJob = isPaidFull ? 0 : Math.max(0, totalAmount - (parseFloat(advancePaid) || 0));
+  const projectedBalance = (selectedCustomer.balance || 0) + netDueAfterJob;
+  const exceedsCreditLimit = selectedCustomer.creditLimit > 0 && projectedBalance > selectedCustomer.creditLimit;
+  const isLowTrust = (selectedCustomer.trustScore ?? 100) < 70;
+  const unitSuffix = getUnitSuffix(billingType);
+
+  const captureLiveGps = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(4);
+        const lon = pos.coords.longitude.toFixed(4);
+        setGpsCoords(`${lat}° N, ${lon}° E (Live GPS)`);
+        setGpsLoading(false);
+      },
+      () => {
+        setGpsLoading(false);
+      },
+      { timeout: 5000 }
+    );
+  };
+
+  const handleMachineChange = (newId) => {
+    if (newId === '__add_new_machine__') {
+      setIsAddingNewMachine(true);
+      return;
+    }
+    setMachineId(newId);
+    const found = machines.find(m => m.id === newId);
+    if (found) {
+      const cur = parseFloat(found.currentMeter) || 0;
+      setStartMeter(cur);
+      setEndMeter(parseFloat((cur + units).toFixed(1)));
+      if (found.activeImplement) setImplement(found.activeImplement);
+      if (found.assignedDriver) setDriverName(found.assignedDriver);
+      if (billingType === 'Per Hour' && found.hourlyRate) setRate(found.hourlyRate);
+    }
+  };
 
   const handleUnitChange = (val) => {
     const u = parseFloat(val) || 0;
     setUnits(u);
-    if (billingType === 'Per Hour') {
+    if (billingType === 'Per Hour' || billingType === 'Per KM') {
       setEndMeter(parseFloat((startMeter + u).toFixed(1)));
     }
   };
 
   const handleBillingTypeChange = (type) => {
     setBillingType(type);
-    const standardRate = defaultRates[type] || (type === 'Per Hour' ? 900 : type === 'Per Acre' ? 1400 : type === 'Per Trip' ? 600 : 2500);
-    setRate(standardRate);
+    if (type === 'Per Hour' && selectedMachine?.hourlyRate) {
+      setRate(selectedMachine.hourlyRate);
+    } else {
+      const foundUnit = BILLING_UNITS.find(b => b.id === type);
+      setRate(defaultRates[type] || foundUnit?.defaultRate || 1000);
+    }
   };
 
   const handleSaveDefaultRates = () => {
@@ -147,19 +220,19 @@ export default function AddJobModal({
   const handleQuickAddCustomer = (e) => {
     if (e) e.preventDefault();
     setQuickAddError('');
-
     if (!newCustomerName.trim()) {
-      setQuickAddError('Please enter farmer name / किसान का नाम दर्ज करें');
+      setQuickAddError('Please enter client or site name');
       return false;
     }
-
-    const createdCustomer = {
+    const created = {
       id: `c-${Date.now()}`,
       name: newCustomerName.trim(),
-      village: newCustomerVillage.trim() || '',
+      customerType: newCustomerType,
+      village: newCustomerVillage.trim() || 'Site',
       phone: newCustomerPhone.trim() || '',
+      gstin: '',
       trustScore: 85,
-      creditLimit: 50000,
+      creditLimit: newCustomerType === 'Contractor / Site' ? 250000 : 60000,
       totalBilled: 0,
       totalPaid: 0,
       balance: 0,
@@ -168,116 +241,106 @@ export default function AddJobModal({
       lastJobDate: 'Today',
       history: []
     };
-
-    if (onAddCustomer) {
-      onAddCustomer(createdCustomer);
-    }
-
-    setCustomerId(createdCustomer.id);
-    setCustomerSuccessNote(createdCustomer.name);
+    if (onAddCustomer) onAddCustomer(created);
+    setCustomerId(created.id);
     setIsAddingNewCustomer(false);
     setNewCustomerName('');
     setNewCustomerVillage('');
     setNewCustomerPhone('');
-    return createdCustomer;
+    return created;
   };
 
   const handleQuickAddMachine = (e) => {
     if (e) e.preventDefault();
     setMachineError('');
-
     if (!newMachineName.trim()) {
-      setMachineError('Please enter machine / model name');
+      setMachineError('Please enter machine / vehicle name');
       return false;
     }
-
-    const createdMachine = {
+    const isTruck = newMachineCat === 'Dump Truck / Tipper';
+    const createdM = {
       id: `m-${Date.now()}`,
       name: newMachineName.trim(),
-      regNo: (newMachineRegNo.trim() || 'RC-NEW').toUpperCase(),
-      hp: newMachineType === 'JCB / Excavator' ? '76 HP' : newMachineType === 'Harvester' ? '101 HP' : '50 HP',
+      category: newMachineCat,
+      regNo: (newMachineRegNo.trim() || 'MP-04-NEW').toUpperCase(),
+      hp: isTruck ? '250 HP' : newMachineCat === 'Excavator (Poclain)' ? '133 HP' : '76 HP',
+      meterUnit: isTruck ? 'KM' : 'Hours',
       assignedDriver: driverName || 'Self / Owner Operated',
       currentMeter: parseFloat(newMachineMeter) || 0,
-      fuelCapacity: 60,
-      fuelLevel: 30,
+      fuelCapacity: isTruck ? 280 : 120,
+      fuelLevel: 60,
       activeImplement: implement || 'None',
       status: 'Active',
-      serviceHoursLeft: 250,
-      serviceInterval: 250,
+      serviceHoursLeft: isTruck ? 10000 : 500,
+      serviceInterval: isTruck ? 10000 : 500,
       dailyHours: 0,
-      hourlyBurnRate: 4.5,
-      expectedBurnRate: 4.5,
-      rcExpiry: '2032-01-01',
+      hourlyBurnRate: isTruck ? 3.2 : 6.8,
+      expectedBurnRate: isTruck ? 3.2 : 6.8,
+      hourlyRate: rate || 1200,
+      rcExpiry: '2031-01-01',
       insuranceExpiry: '2027-01-01',
       pucExpiry: '2027-01-01',
       fitnessExpiry: '2028-01-01',
+      permitExpiry: '2028-01-01'
     };
-
-    if (onAddMachine) {
-      onAddMachine(createdMachine);
-    }
-
-    setMachineId(createdMachine.id);
-    setStartMeter(createdMachine.currentMeter);
-    setEndMeter(createdMachine.currentMeter + units);
-    setMachineSuccessNote(createdMachine.name);
+    if (onAddMachine) onAddMachine(createdM);
+    setMachineId(createdM.id);
+    setStartMeter(createdM.currentMeter);
+    setEndMeter(createdM.currentMeter + units);
     setIsAddingNewMachine(false);
     setNewMachineName('');
     setNewMachineRegNo('');
     setNewMachineMeter(0);
-    return createdMachine;
+    return createdM;
   };
 
   const handleQuickAddDriver = (e) => {
     if (e) e.preventDefault();
     setDriverError('');
-
     if (!newDriverName.trim()) {
-      setDriverError('Please enter driver name');
+      setDriverError('Please enter operator name');
       return false;
     }
-
-    const createdDriver = {
+    const createdD = {
       id: `drv-${Date.now()}`,
       name: newDriverName.trim(),
       phone: newDriverPhone.trim() || '',
       assignedMachine: selectedMachine?.name || 'Unassigned',
+      dailyBhatta: 450,
+      overtimeRate: 80,
       shiftStatus: 'Active',
-      bhattaBalance: 0
+      bhattaBalance: 0,
+      advanceTaken: 0,
+      daysWorked: 0
     };
-
-    if (onAddDriver) {
-      onAddDriver(createdDriver);
-    }
-
-    setDriverName(createdDriver.name);
+    if (onAddDriver) onAddDriver(createdD);
+    setDriverName(createdD.name);
     setIsAddingNewDriver(false);
     setNewDriverName('');
     setNewDriverPhone('');
-    return createdDriver;
+    return createdD;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-
     let effectiveCustomer = selectedCustomer;
     if (isAddingNewCustomer && newCustomerName.trim()) {
-      const created = handleQuickAddCustomer();
-      if (created) effectiveCustomer = created;
+      const c = handleQuickAddCustomer();
+      if (c) effectiveCustomer = c;
     }
-
     let effectiveMachine = selectedMachine;
     if (isAddingNewMachine && newMachineName.trim()) {
-      const createdM = handleQuickAddMachine();
-      if (createdM) effectiveMachine = createdM;
+      const m = handleQuickAddMachine();
+      if (m) effectiveMachine = m;
     }
 
     if (onSaveJob) {
       onSaveJob({
         id: `job-${Date.now()}`,
+        bookingId: prefillData?.bookingId || null,
         date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        customer: effectiveCustomer?.name || 'Customer',
+        customer: effectiveCustomer?.name || 'Client',
         customerId: effectiveCustomer?.id || 'c-temp',
         machine: effectiveMachine?.name || 'Machinery',
         machineId: effectiveMachine?.id || 'm-temp',
@@ -286,15 +349,17 @@ export default function AddJobModal({
         billingType,
         rate: parseFloat(rate) || 0,
         units: parseFloat(units) || 0,
+        advancePaid: isPaidFull ? totalAmount : (parseFloat(advancePaid) || 0),
         totalAmount,
         startMeter: parseFloat(startMeter) || 0,
         endMeter: parseFloat(endMeter) || 0,
-        fieldLocation: fieldLocation.trim() || 'Field Work',
+        fieldLocation: fieldLocation.trim() || effectiveCustomer?.village || 'Work Site',
+        challanNo: challanNo.trim(),
         gpsVerified: true,
-        gpsCoords: "22.7533° N, 78.3582° E",
+        gpsCoords,
         hasPhotoProof: true,
-        isPaid: false,
-        signatureVerified: true,
+        isPaid: isPaidFull,
+        signatureVerified: true
       });
     }
     onClose();
@@ -302,20 +367,15 @@ export default function AddJobModal({
 
   return (
     <div className="app-modal-overlay" onClick={onClose}>
-      <div 
-        className="app-modal-sheet"
-        onClick={(e) => e.stopPropagation()}
-        style={{ maxHeight: '92vh', overflowY: 'auto' }}
-      >
-        {/* Header */}
+      <div className="app-modal-sheet" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-sheet-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 42, height: 42, borderRadius: 12, background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 42, height: 42, borderRadius: 12, background: '#fff3ec', color: '#ea580c', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <PlusCircle style={{ width: 22, height: 22 }} />
             </div>
             <div>
-              <div className="modal-sheet-title">Record Field Operation</div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Log hours, implements, and auto-calculate invoice</div>
+              <div className="modal-sheet-title">Record Site / Field Operation</div>
+              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Multi-unit billing for tractors, JCBs, excavators & tippers</div>
             </div>
           </div>
           <button onClick={onClose} className="sheet-close-btn">
@@ -323,755 +383,341 @@ export default function AddJobModal({
           </button>
         </div>
 
-        {/* Big Amount Card */}
-        <div style={{ background: '#f8fafc', borderRadius: 20, padding: '18px 16px', border: '1px solid #e2e8f0', textAlign: 'center', marginBottom: 16 }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Total Billed Amount</div>
-          <div style={{ fontSize: '2.5rem', fontWeight: 800, color: '#0f172a', fontFamily: 'var(--font-mono)', lineHeight: 1.2 }}>
-            ₹{totalAmount.toLocaleString('en-IN')}
+        {/* Summary Amount Strip */}
+        <div style={{ background: '#14171a', color: '#ffffff', borderRadius: 14, padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <div>
+            <div style={{ fontSize: '0.7rem', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Invoice Total ({billingType === 'Flat Rate' ? 'Fixed' : `${units} ${unitSuffix} × ₹${rate}`})
+            </div>
+            <div style={{ fontSize: '1.9rem', fontWeight: 800, fontFamily: 'var(--font-mono)', lineHeight: 1.15 }}>
+              ₹{totalAmount.toLocaleString('en-IN')}
+            </div>
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 600, marginTop: 4 }}>
-            {billingType === 'Flat Rate' ? 'Flat Rate' : `${units} ${billingType === 'Per Hour' ? 'Hours' : 'Acres'} @ ₹${rate}/${billingType === 'Per Hour' ? 'hr' : 'acre'}`}
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>Net Added to Khata</div>
+            <div style={{ fontSize: '1.05rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: netDueAfterJob === 0 ? '#34d399' : '#fb923c' }}>
+              ₹{netDueAfterJob.toLocaleString('en-IN')}
+            </div>
           </div>
         </div>
 
-        {/* Preset Chips */}
-        {billingType === 'Per Hour' && (
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 16 }}>
-            {[2, 3.5, 4, 6, 8].map((h) => (
-              <button
-                key={h}
-                type="button"
-                onClick={() => handleUnitChange(h)}
-                className={`amount-chip-btn ${units === h ? 'active' : ''}`}
-              >
-                {h} hrs
-              </button>
-            ))}
+        {/* Credit Limit Warning */}
+        {(exceedsCreditLimit || isLowTrust) && customers.length > 0 && (
+          <div style={{ marginBottom: 14, padding: '10px 12px', borderRadius: 10, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', fontSize: '0.76rem', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+            <AlertTriangle style={{ width: 16, height: 16, color: '#d97706', flexShrink: 0, marginTop: 1 }} />
+            <div>
+              <strong>Credit Risk Guard:</strong> {selectedCustomer.name}&apos;s projected balance (₹{projectedBalance.toLocaleString('en-IN')})
+              {exceedsCreditLimit ? ` exceeds credit limit of ₹${selectedCustomer.creditLimit.toLocaleString('en-IN')}.` : ` has low trust score (${selectedCustomer.trustScore}%).`} Consider taking an advance below.
+            </div>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            {/* Customer (Farmer) Selection & Adding Option */}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block' }}>
-                  Customer (Farmer) *
-                </label>
+                <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#334155' }}>Client / Contractor *</label>
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsAddingNewCustomer(!isAddingNewCustomer);
-                    setQuickAddError('');
-                  }}
-                  style={{
-                    background: isAddingNewCustomer ? '#fee2e2' : '#eff6ff',
-                    border: isAddingNewCustomer ? '1px solid #fecaca' : '1px solid #bfdbfe',
-                    color: isAddingNewCustomer ? '#dc2626' : '#2563eb',
-                    borderRadius: 6,
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 3,
-                    padding: '2px 7px'
-                  }}
+                  onClick={() => setIsAddingNewCustomer(!isAddingNewCustomer)}
+                  style={{ background: '#e8f2ef', border: 'none', color: '#0f3d33', borderRadius: 6, padding: '2px 7px', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer' }}
                 >
-                  {isAddingNewCustomer ? <X style={{ width: 11, height: 11 }} /> : <UserPlus style={{ width: 11, height: 11 }} />}
-                  <span>{isAddingNewCustomer ? 'Cancel' : '+ Add New'}</span>
+                  {isAddingNewCustomer ? 'Cancel' : '+ Add Client'}
                 </button>
               </div>
-
               <select
                 value={customerId}
-                onChange={(e) => {
-                  if (e.target.value === '__add_new__') {
-                    setIsAddingNewCustomer(true);
-                  } else {
-                    setCustomerId(e.target.value);
-                  }
-                }}
-                style={{ 
-                  width: '100%', 
-                  padding: '10px 12px', 
-                  borderRadius: 10, 
-                  background: '#ffffff', 
-                  border: isAddingNewCustomer ? '1.5px solid #3b82f6' : '1px solid #cbd5e1', 
-                  color: '#0f172a', 
-                  fontSize: '0.8rem', 
-                  outline: 'none' 
-                }}
+                onChange={(e) => e.target.value === '__add_new__' ? setIsAddingNewCustomer(true) : setCustomerId(e.target.value)}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.82rem' }}
               >
-                {customers.length === 0 ? (
-                  <option value="">No Farmers Saved</option>
-                ) : (
-                  customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} {c.village ? `(${c.village})` : ''}
-                    </option>
-                  ))
-                )}
-                <option value="__add_new__" style={{ color: '#2563eb', fontWeight: 700, background: '#eff6ff' }}>
-                  ➕ + Add New Farmer / Customer...
-                </option>
+                {customers.length === 0 && <option value="">Walk-in Client</option>}
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name} ({c.village})</option>
+                ))}
+                <option value="__add_new__">+ Add New Client / Site...</option>
               </select>
-
-              {customerSuccessNote && !isAddingNewCustomer && (
-                <div style={{ marginTop: 4, fontSize: '0.68rem', color: '#059669', display: 'flex', alignItems: 'center', gap: 3, fontWeight: 600 }}>
-                  <Check style={{ width: 12, height: 12 }} />
-                  <span>Selected: {customerSuccessNote}</span>
-                </div>
-              )}
             </div>
 
-            {/* Machine Selection with In-Modal Add New */}
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block' }}>
-                  Machine / Equipment *
-                </label>
+                <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#334155' }}>Machine / Equipment *</label>
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsAddingNewMachine(!isAddingNewMachine);
-                    setMachineError('');
-                  }}
-                  style={{
-                    background: isAddingNewMachine ? '#fee2e2' : '#eff6ff',
-                    border: isAddingNewMachine ? '1px solid #fecaca' : '1px solid #bfdbfe',
-                    color: isAddingNewMachine ? '#dc2626' : '#2563eb',
-                    borderRadius: 6,
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 3,
-                    padding: '2px 7px'
-                  }}
+                  onClick={() => setIsAddingNewMachine(!isAddingNewMachine)}
+                  style={{ background: '#fff3ec', border: 'none', color: '#ea580c', borderRadius: 6, padding: '2px 7px', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer' }}
                 >
-                  {isAddingNewMachine ? <X style={{ width: 11, height: 11 }} /> : <Plus style={{ width: 11, height: 11 }} />}
-                  <span>{isAddingNewMachine ? 'Cancel' : '+ Add New'}</span>
+                  {isAddingNewMachine ? 'Cancel' : '+ Add Machine'}
                 </button>
               </div>
-
               <select
                 value={machineId}
-                onChange={(e) => {
-                  if (e.target.value === '__add_new_machine__') {
-                    setIsAddingNewMachine(true);
-                  } else {
-                    setMachineId(e.target.value);
-                    const found = machines.find(m => m.id === e.target.value);
-                    if (found) {
-                      const cur = parseFloat(found.currentMeter) || 0;
-                      setStartMeter(cur);
-                      setEndMeter(cur + units);
-                    }
-                  }
-                }}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: isAddingNewMachine ? '1.5px solid #3b82f6' : '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.8rem', outline: 'none' }}
+                onChange={(e) => handleMachineChange(e.target.value)}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.82rem' }}
               >
-                {machines.length === 0 ? (
-                  <option value="">No Machinery Saved</option>
-                ) : (
-                  machines.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} {m.regNo ? `(${m.regNo})` : ''}
-                    </option>
-                  ))
-                )}
-                <option value="__add_new_machine__" style={{ color: '#2563eb', fontWeight: 700, background: '#eff6ff' }}>
-                  ➕ + Add New Machine / Equipment...
-                </option>
+                {machines.length === 0 && <option value="">No Fleet Saved</option>}
+                {machines.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name} ({m.regNo})</option>
+                ))}
+                <option value="__add_new_machine__">+ Register New Equipment...</option>
               </select>
-
-              {machineSuccessNote && !isAddingNewMachine && (
-                <div style={{ marginTop: 4, fontSize: '0.68rem', color: '#059669', display: 'flex', alignItems: 'center', gap: 3, fontWeight: 600 }}>
-                  <Check style={{ width: 12, height: 12 }} />
-                  <span>Selected: {machineSuccessNote}</span>
-                </div>
-              )}
             </div>
           </div>
 
-          {/* Quick Add Farmer Card when + Add New is clicked */}
           {isAddingNewCustomer && (
-            <div style={{ 
-              padding: 12, 
-              borderRadius: 12, 
-              background: '#f8fafc', 
-              border: '1.5px dashed #3b82f6',
-              boxShadow: '0 2px 8px rgba(37, 99, 235, 0.08)'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#1e40af', display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <UserPlus style={{ width: 14, height: 14 }} />
-                  <span>Quick Register Farmer (नया किसान जोड़ें)</span>
-                </span>
-                <span style={{ fontSize: '0.68rem', color: '#64748b' }}>Instant addition to Khata</span>
+            <div style={{ padding: 10, borderRadius: 10, background: '#f8f9f7', border: '1px dashed #0f3d33' }}>
+              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#0f3d33', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
+                <UserPlus style={{ width: 13, height: 13 }} /> Quick Register Client / Site
               </div>
-
-              {quickAddError && (
-                <div style={{ fontSize: '0.72rem', color: '#dc2626', marginBottom: 6, fontWeight: 600 }}>
-                  {quickAddError}
-                </div>
-              )}
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <input
-                  type="text"
-                  placeholder="Farmer Full Name"
-                  value={newCustomerName}
-                  onChange={(e) => setNewCustomerName(e.target.value)}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.8rem', outline: 'none', background: '#ffffff' }}
-                  autoFocus
-                />
-                
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <input
-                    type="text"
-                    placeholder="Village / Location"
-                    value={newCustomerVillage}
-                    onChange={(e) => setNewCustomerVillage(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.8rem', outline: 'none', background: '#ffffff' }}
-                  />
-
-                  <input
-                    type="tel"
-                    placeholder="Phone Number"
-                    value={newCustomerPhone}
-                    onChange={(e) => setNewCustomerPhone(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.8rem', outline: 'none', background: '#ffffff' }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
-                  <button
-                    type="button"
-                    onClick={handleQuickAddCustomer}
-                    style={{
-                      flex: 1,
-                      padding: '8px 12px',
-                      borderRadius: 8,
-                      background: '#2563eb',
-                      color: '#ffffff',
-                      border: 'none',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 5
-                    }}
-                  >
-                    <CheckCircle style={{ width: 14, height: 14 }} />
-                    <span>Save & Select Farmer</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAddingNewCustomer(false);
-                      setQuickAddError('');
-                    }}
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: 8,
-                      background: '#e2e8f0',
-                      color: '#475569',
-                      border: 'none',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
+              {quickAddError && <div style={{ fontSize: '0.7rem', color: '#dc2626', marginBottom: 4 }}>{quickAddError}</div>}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                <input type="text" placeholder="Client / Company Name" value={newCustomerName} onChange={(e) => setNewCustomerName(e.target.value)} style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #cfd4ce', fontSize: '0.8rem', background: '#fff' }} />
+                <select value={newCustomerType} onChange={(e) => setNewCustomerType(e.target.value)} style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #cfd4ce', fontSize: '0.8rem', background: '#fff' }}>
+                  <option value="Farmer">Farmer</option>
+                  <option value="Contractor / Site">Contractor / Site</option>
+                </select>
+                <input type="text" placeholder="Village or Site" value={newCustomerVillage} onChange={(e) => setNewCustomerVillage(e.target.value)} style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #cfd4ce', fontSize: '0.8rem', background: '#fff' }} />
+                <input type="tel" placeholder="Mobile" value={newCustomerPhone} onChange={(e) => setNewCustomerPhone(e.target.value)} style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #cfd4ce', fontSize: '0.8rem', background: '#fff' }} />
               </div>
+              <button type="button" onClick={handleQuickAddCustomer} className="btn-primary-forest" style={{ padding: '6px 12px', fontSize: '0.75rem' }}>
+                Save & Select Client
+              </button>
             </div>
           )}
 
-          {/* Quick Add Machine Card when + Add New Machine is clicked */}
           {isAddingNewMachine && (
-            <div style={{ 
-              padding: 12, 
-              borderRadius: 12, 
-              background: '#f8fafc', 
-              border: '1.5px dashed #3b82f6',
-              boxShadow: '0 2px 8px rgba(37, 99, 235, 0.08)'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#1e40af', display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <Tractor style={{ width: 14, height: 14 }} />
-                  <span>Quick Add Machinery (नई मशीन जोड़ें)</span>
-                </span>
-                <span style={{ fontSize: '0.68rem', color: '#64748b' }}>Instant addition to Fleet</span>
+            <div style={{ padding: 10, borderRadius: 10, background: '#f8f9f7', border: '1px dashed #ea580c' }}>
+              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#ea580c', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
+                <Truck style={{ width: 13, height: 13 }} /> Quick Register Equipment
               </div>
-
-              {machineError && (
-                <div style={{ fontSize: '0.72rem', color: '#dc2626', marginBottom: 6, fontWeight: 600 }}>
-                  {machineError}
-                </div>
-              )}
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 8 }}>
-                  <input
-                    type="text"
-                    placeholder="Machine / Model Name"
-                    value={newMachineName}
-                    onChange={(e) => setNewMachineName(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.8rem', outline: 'none', background: '#ffffff' }}
-                    autoFocus
-                  />
-                  <input
-                    type="text"
-                    placeholder="Registration No"
-                    value={newMachineRegNo}
-                    onChange={(e) => setNewMachineRegNo(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.8rem', outline: 'none', background: '#ffffff', textTransform: 'uppercase' }}
-                  />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <select
-                    value={newMachineType}
-                    onChange={(e) => setNewMachineType(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.8rem', background: '#ffffff', outline: 'none' }}
-                  >
-                    <option value="Tractor">Tractor</option>
-                    <option value="JCB / Excavator">JCB / Excavator</option>
-                    <option value="Harvester">Harvester</option>
-                    <option value="Trolley">Trolley / Tipper</option>
-                    <option value="Equipment">Other Equipment</option>
-                  </select>
-
-                  <input
-                    type="number"
-                    step="0.1"
-                    placeholder="Initial Hour Meter"
-                    value={newMachineMeter}
-                    onChange={(e) => setNewMachineMeter(parseFloat(e.target.value) || 0)}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.8rem', outline: 'none', background: '#ffffff' }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
-                  <button
-                    type="button"
-                    onClick={handleQuickAddMachine}
-                    style={{
-                      flex: 1,
-                      padding: '8px 12px',
-                      borderRadius: 8,
-                      background: '#2563eb',
-                      color: '#ffffff',
-                      border: 'none',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 5
-                    }}
-                  >
-                    <CheckCircle style={{ width: 14, height: 14 }} />
-                    <span>Save & Select Machine</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAddingNewMachine(false);
-                      setMachineError('');
-                    }}
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: 8,
-                      background: '#e2e8f0',
-                      color: '#475569',
-                      border: 'none',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
+              {machineError && <div style={{ fontSize: '0.7rem', color: '#dc2626', marginBottom: 4 }}>{machineError}</div>}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                <input type="text" placeholder="Model Name (e.g. JCB 3DX)" value={newMachineName} onChange={(e) => setNewMachineName(e.target.value)} style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #cfd4ce', fontSize: '0.8rem', background: '#fff' }} />
+                <input type="text" placeholder="Reg No" value={newMachineRegNo} onChange={(e) => setNewMachineRegNo(e.target.value)} style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #cfd4ce', fontSize: '0.8rem', background: '#fff' }} />
+                <select value={newMachineCat} onChange={(e) => setNewMachineCat(e.target.value)} style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #cfd4ce', fontSize: '0.8rem', background: '#fff' }}>
+                  <option value="Tractor">Tractor</option>
+                  <option value="Backhoe Loader (JCB)">Backhoe Loader (JCB)</option>
+                  <option value="Excavator (Poclain)">Excavator (Poclain)</option>
+                  <option value="Dump Truck / Tipper">Dump Truck / Tipper</option>
+                  <option value="Road Roller / Grader">Road Roller / Grader</option>
+                  <option value="Crane / Loader">Crane / Loader</option>
+                  <option value="Harvester">Harvester</option>
+                </select>
+                <input type="number" step="0.1" placeholder="Meter" value={newMachineMeter} onChange={(e) => setNewMachineMeter(e.target.value)} style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #cfd4ce', fontSize: '0.8rem', background: '#fff' }} />
               </div>
+              <button type="button" onClick={handleQuickAddMachine} className="btn-primary-orange" style={{ padding: '6px 12px', fontSize: '0.75rem' }}>
+                Save & Select Equipment
+              </button>
             </div>
           )}
 
-          {/* Implement, Billing Unit & Custom Rate */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: 10 }}>
+          {/* Implement, Billing Metric, Units & Rate */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 0.8fr 0.9fr', gap: 8 }}>
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>Implement *</label>
+              <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>Implement / Work *</label>
               <select
                 value={implement}
                 onChange={(e) => setImplement(e.target.value)}
-                style={{ width: '100%', padding: '10px 10px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.8rem', outline: 'none' }}
+                style={{ width: '100%', padding: '9px 8px', borderRadius: 9, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.78rem' }}
               >
-                <option value="Rotavator (Shaktiman 7ft)">Rotavator (Shaktiman 7ft)</option>
-                <option value="Super Seeder (Fieldking 8ft)">Super Seeder (Fieldking 8ft)</option>
-                <option value="Laser Land Leveler">Laser Land Leveler</option>
-                <option value="Cultivator 9-Tyne">Cultivator 9-Tyne</option>
-                <option value="Backhoe Heavy Shovel">Backhoe Loader Shovel</option>
-                <option value="Paddy Harvester Cutter">Paddy Harvester Cutter</option>
-                <option value="Trolley (Double Axle)">Hydraulic Trolley</option>
+                {categoryImplements.map(imp => (
+                  <option key={imp} value={imp}>{imp}</option>
+                ))}
+                {!categoryImplements.includes(implement) && <option value={implement}>{implement}</option>}
                 <option value="Custom Attachment">Custom Attachment</option>
               </select>
             </div>
 
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>Billing Unit</label>
+              <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>Billing Metric</label>
               <select
                 value={billingType}
                 onChange={(e) => handleBillingTypeChange(e.target.value)}
-                style={{ width: '100%', padding: '10px 10px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.8rem', outline: 'none' }}
+                style={{ width: '100%', padding: '9px 8px', borderRadius: 9, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.78rem' }}
               >
-                <option value="Per Hour">Per Hour</option>
-                <option value="Per Acre">Per Acre</option>
-                <option value="Per Trip">Per Trip</option>
-                <option value="Flat Rate">Flat Rate</option>
+                {BILLING_UNITS.map(u => (
+                  <option key={u.id} value={u.id}>{u.label}</option>
+                ))}
               </select>
             </div>
 
-            {/* Self Rate Input with Default Settings Button */}
+            <div>
+              <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                Qty ({unitSuffix})
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                disabled={billingType === 'Flat Rate'}
+                value={units}
+                onChange={(e) => handleUnitChange(e.target.value)}
+                style={{ width: '100%', padding: '9px 8px', borderRadius: 9, background: '#f8f9f7', border: '1px solid #cfd4ce', fontFamily: 'var(--font-mono)', fontSize: '0.84rem', fontWeight: 700 }}
+              />
+            </div>
+
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block' }}>
-                  Rate (₹) *
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setIsRateSettingsOpen(true)}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: '#2563eb',
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 3,
-                    padding: 0
-                  }}
-                  title="Configure default rates"
-                >
-                  <Settings style={{ width: 11, height: 11 }} />
-                  <span>Defaults</span>
+                <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#475569' }}>Rate (₹)</label>
+                <button type="button" onClick={() => setIsRateSettingsOpen(true)} style={{ background: 'none', border: 'none', color: '#0f3d33', fontSize: '0.66rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                  <Settings style={{ width: 10, height: 10 }} /> Card
                 </button>
               </div>
-
               <input
                 type="number"
                 step="10"
                 value={rate}
                 onChange={(e) => setRate(parseFloat(e.target.value) || 0)}
-                placeholder="Rate"
-                style={{ width: '100%', padding: '10px 10px', borderRadius: 10, background: '#ffffff', border: '1.5px solid #2563eb', color: '#0f172a', fontFamily: 'var(--font-mono)', fontSize: '0.88rem', fontWeight: 700, outline: 'none' }}
+                style={{ width: '100%', padding: '9px 8px', borderRadius: 9, background: '#fff', border: '1.5px solid #0f3d33', fontFamily: 'var(--font-mono)', fontSize: '0.84rem', fontWeight: 800 }}
                 required
               />
             </div>
           </div>
 
-          {/* Driver & Location Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          {/* Operator, Site & Challan */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 0.8fr', gap: 8 }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block' }}>
-                  Assigned Driver
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setIsAddingNewDriver(!isAddingNewDriver)}
-                  style={{
-                    background: isAddingNewDriver ? '#fee2e2' : '#eff6ff',
-                    border: isAddingNewDriver ? '1px solid #fecaca' : '1px solid #bfdbfe',
-                    color: isAddingNewDriver ? '#dc2626' : '#2563eb',
-                    borderRadius: 6,
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 3,
-                    padding: '2px 7px'
-                  }}
-                >
-                  {isAddingNewDriver ? <X style={{ width: 11, height: 11 }} /> : <Plus style={{ width: 11, height: 11 }} />}
-                  <span>{isAddingNewDriver ? 'Cancel' : '+ Add Driver'}</span>
+                <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#475569' }}>Operator</label>
+                <button type="button" onClick={() => setIsAddingNewDriver(!isAddingNewDriver)} style={{ background: 'none', border: 'none', color: '#ea580c', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer' }}>
+                  + New
                 </button>
               </div>
-
               <select
                 value={driverName}
-                onChange={(e) => {
-                  if (e.target.value === '__add_new_driver__') {
-                    setIsAddingNewDriver(true);
-                  } else {
-                    setDriverName(e.target.value);
-                  }
-                }}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.8rem', outline: 'none' }}
+                onChange={(e) => setDriverName(e.target.value)}
+                style={{ width: '100%', padding: '9px 8px', borderRadius: 9, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.8rem' }}
               >
                 <option value="Self / Owner Operated">Self / Owner Operated</option>
-                {drivers.map((d) => (
-                  <option key={d.id} value={d.name}>
-                    {d.name} {d.phone ? `(${d.phone})` : ''}
-                  </option>
+                {drivers.map(d => (
+                  <option key={d.id} value={d.name}>{d.name}</option>
                 ))}
-                <option value="__add_new_driver__" style={{ color: '#2563eb', fontWeight: 700 }}>
-                  ➕ + Add New Driver...
-                </option>
               </select>
             </div>
 
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
-                Field Location / Plot
-              </label>
+              <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>Site / Khasra / Chainage</label>
               <input
                 type="text"
-                placeholder="Field Location / Plot"
+                placeholder="e.g. NH-45 Km 14 or Plot #42"
                 value={fieldLocation}
                 onChange={(e) => setFieldLocation(e.target.value)}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.82rem', outline: 'none' }}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: 9, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.8rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>Challan / Slip #</label>
+              <input
+                type="text"
+                placeholder="CH-4095"
+                value={challanNo}
+                onChange={(e) => setChallanNo(e.target.value)}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: 9, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.8rem', fontFamily: 'var(--font-mono)' }}
               />
             </div>
           </div>
 
-          {/* Quick Add Driver Card if open */}
           {isAddingNewDriver && (
-            <div style={{
-              padding: 12,
-              borderRadius: 12,
-              background: '#f8fafc',
-              border: '1.5px dashed #3b82f6',
-              boxShadow: '0 2px 8px rgba(37, 99, 235, 0.08)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#1e40af', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <UserCheck style={{ width: 14, height: 14 }} />
-                <span>Quick Register Driver (नया ड्राइवर जोड़ें)</span>
-              </div>
-
-              {driverError && (
-                <div style={{ fontSize: '0.72rem', color: '#dc2626', marginBottom: 6, fontWeight: 600 }}>
-                  {driverError}
-                </div>
-              )}
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-                <input
-                  type="text"
-                  placeholder="Driver Full Name"
-                  value={newDriverName}
-                  onChange={(e) => setNewDriverName(e.target.value)}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.8rem', background: '#ffffff', outline: 'none' }}
-                  autoFocus
-                />
-                <input
-                  type="tel"
-                  placeholder="Phone Number"
-                  value={newDriverPhone}
-                  onChange={(e) => setNewDriverPhone(e.target.value)}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.8rem', background: '#ffffff', outline: 'none' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  onClick={handleQuickAddDriver}
-                  style={{
-                    flex: 1,
-                    padding: '7px 12px',
-                    borderRadius: 8,
-                    background: '#2563eb',
-                    color: '#ffffff',
-                    border: 'none',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
-                >
-                  Save & Select Driver
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsAddingNewDriver(false)}
-                  style={{
-                    padding: '7px 12px',
-                    borderRadius: 8,
-                    background: '#e2e8f0',
-                    color: '#475569',
-                    border: 'none',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
-                >
-                  Cancel
-                </button>
-              </div>
+            <div style={{ padding: 8, borderRadius: 8, background: '#f8f9f7', border: '1px dashed #0f3d33', display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8 }}>
+              <input type="text" placeholder="Operator Name" value={newDriverName} onChange={(e) => setNewDriverName(e.target.value)} style={{ padding: '7px', borderRadius: 7, border: '1px solid #cfd4ce', fontSize: '0.78rem' }} />
+              <input type="tel" placeholder="Phone" value={newDriverPhone} onChange={(e) => setNewDriverPhone(e.target.value)} style={{ padding: '7px', borderRadius: 7, border: '1px solid #cfd4ce', fontSize: '0.78rem' }} />
+              <button type="button" onClick={handleQuickAddDriver} className="btn-primary-forest" style={{ padding: '6px 12px', fontSize: '0.75rem' }}>Save</button>
+              {driverError && <span style={{ color: '#dc2626', fontSize: '0.7rem' }}>{driverError}</span>}
             </div>
           )}
 
-          {/* Meter Readings */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          {/* Meter Readings & Advance Settlement */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>Start Meter Reading</label>
+              <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>Start Meter</label>
               <input
                 type="number"
                 step="0.1"
-                placeholder="0.0"
                 value={startMeter}
                 onChange={(e) => {
                   const sm = parseFloat(e.target.value) || 0;
                   setStartMeter(sm);
                   setEndMeter(parseFloat((sm + units).toFixed(1)));
                 }}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontFamily: 'var(--font-mono)', fontSize: '0.9rem', outline: 'none' }}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: 9, background: '#f8f9f7', border: '1px solid #cfd4ce', fontFamily: 'var(--font-mono)', fontSize: '0.84rem' }}
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>Stop Meter Reading</label>
+              <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>Stop Meter</label>
               <input
                 type="number"
                 step="0.1"
-                placeholder="0.0"
                 value={endMeter}
                 onChange={(e) => {
                   const em = parseFloat(e.target.value) || 0;
                   setEndMeter(em);
-                  if (billingType === 'Per Hour' && em >= startMeter) {
+                  if ((billingType === 'Per Hour' || billingType === 'Per KM') && em >= startMeter) {
                     setUnits(parseFloat((em - startMeter).toFixed(1)));
                   }
                 }}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontFamily: 'var(--font-mono)', fontSize: '0.9rem', outline: 'none' }}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: 9, background: '#f8f9f7', border: '1px solid #cfd4ce', fontFamily: 'var(--font-mono)', fontSize: '0.84rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>Advance Paid (₹)</label>
+              <input
+                type="number"
+                disabled={isPaidFull}
+                value={isPaidFull ? totalAmount : advancePaid}
+                onChange={(e) => setAdvancePaid(parseFloat(e.target.value) || 0)}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: 9, background: '#f8f9f7', border: '1px solid #cfd4ce', fontFamily: 'var(--font-mono)', fontSize: '0.84rem' }}
               />
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="btn-full-action"
-            style={{ marginTop: 8 }}
-          >
-            <CheckCircle style={{ width: 18, height: 18 }} />
-            <span>Confirm & Record Operation</span>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '8px 12px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #e4e6e2', fontSize: '0.75rem' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontWeight: 600, color: '#0f3d33' }}>
+              <input type="checkbox" checked={isPaidFull} onChange={(e) => setIsPaidFull(e.target.checked)} style={{ accentColor: '#0f3d33' }} />
+              <span>Paid in Full (Cash / UPI)</span>
+            </label>
 
+            <button
+              type="button"
+              onClick={captureLiveGps}
+              style={{ background: '#ffffff', border: '1px solid #cfd4ce', borderRadius: 999, padding: '4px 10px', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, color: '#059669' }}
+            >
+              <MapPin style={{ width: 12, height: 12 }} />
+              <span>{gpsLoading ? 'Locking GPS...' : gpsCoords}</span>
+            </button>
+          </div>
+
+          <button type="submit" className="btn-primary-orange" style={{ width: '100%', padding: '12px' }}>
+            <CheckCircle style={{ width: 17, height: 17 }} />
+            <span>Confirm &amp; Record Operation</span>
+          </button>
         </form>
       </div>
 
-      {/* Default Rates Settings Popup */}
+      {/* Rate Card Popup */}
       {isRateSettingsOpen && (
-        <div 
-          className="app-modal-overlay" 
-          style={{ zIndex: 1100, background: 'rgba(0, 0, 0, 0.45)' }}
-          onClick={() => setIsRateSettingsOpen(false)}
-        >
-          <div 
-            className="app-modal-sheet"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: 420, padding: 20 }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 36, height: 36, borderRadius: 10, background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Settings style={{ width: 18, height: 18 }} />
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>Standard Rate Settings</div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Configure your standard billing rates (₹)</div>
-                </div>
-              </div>
-              <button onClick={() => setIsRateSettingsOpen(false)} className="sheet-close-btn">
-                <X style={{ width: 16, height: 16 }} />
-              </button>
+        <div className="app-modal-overlay" style={{ zIndex: 1100 }} onClick={() => setIsRateSettingsOpen(false)}>
+          <div className="app-modal-sheet" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-sheet-header">
+              <div className="modal-sheet-title">Standard Rate Card (₹)</div>
+              <button onClick={() => setIsRateSettingsOpen(false)} className="sheet-close-btn"><X style={{ width: 16, height: 16 }} /></button>
             </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
               {Object.keys(tempDefaultRates).map((unitKey) => (
-                <div key={unitKey} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', padding: '10px 14px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#334155' }}>
-                    {unitKey}
-                  </span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#2563eb' }}>₹</span>
-                    <input
-                      type="number"
-                      step="50"
-                      value={tempDefaultRates[unitKey] || ''}
-                      onChange={(e) => setTempDefaultRates({
-                        ...tempDefaultRates,
-                        [unitKey]: parseFloat(e.target.value) || 0
-                      })}
-                      style={{
-                        width: 90,
-                        padding: '6px 8px',
-                        borderRadius: 8,
-                        border: '1.5px solid #cbd5e1',
-                        fontSize: '0.88rem',
-                        fontWeight: 700,
-                        fontFamily: 'var(--font-mono)',
-                        textAlign: 'right',
-                        outline: 'none'
-                      }}
-                    />
-                  </div>
+                <div key={unitKey} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #e4e6e2' }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700 }}>{unitKey}</span>
+                  <input
+                    type="number"
+                    value={tempDefaultRates[unitKey] || 0}
+                    onChange={(e) => setTempDefaultRates({ ...tempDefaultRates, [unitKey]: parseFloat(e.target.value) || 0 })}
+                    style={{ width: 95, padding: '6px 8px', borderRadius: 7, border: '1px solid #cfd4ce', fontFamily: 'var(--font-mono)', fontWeight: 700, textAlign: 'right' }}
+                  />
                 </div>
               ))}
             </div>
-
-            <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
-              <button
-                type="button"
-                onClick={handleSaveDefaultRates}
-                style={{
-                  flex: 1,
-                  padding: '10px 14px',
-                  borderRadius: 10,
-                  background: '#2563eb',
-                  color: '#ffffff',
-                  border: 'none',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6
-                }}
-              >
-                <CheckCircle style={{ width: 16, height: 16 }} />
-                <span>Save Standard Rates</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsRateSettingsOpen(false)}
-                style={{
-                  padding: '10px 14px',
-                  borderRadius: 10,
-                  background: '#f1f5f9',
-                  color: '#475569',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                Cancel
-              </button>
-            </div>
+            <button type="button" onClick={handleSaveDefaultRates} className="btn-primary-forest" style={{ width: '100%', marginTop: 14, padding: '10px' }}>
+              Save Rate Card
+            </button>
           </div>
         </div>
       )}

@@ -5,18 +5,23 @@ const envUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const envAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
 let cachedClient = null;
+let supabaseOffline = false;
 let currentConfig = {
   url: envUrl,
   anonKey: envAnonKey,
 };
 
+export function markSupabaseOffline(flag = true) {
+  supabaseOffline = flag;
+}
+
 // Check if credentials are valid format
 export function isValidSupabaseConfig(url, key) {
   if (!url || !key) return false;
   if (
-    url.includes('your-project') || 
-    url.includes('placeholder') || 
-    key.includes('your-anon-key') || 
+    url.includes('your-project') ||
+    url.includes('placeholder') ||
+    key.includes('your-anon-key') ||
     key.includes('your-key')
   ) {
     return false;
@@ -42,6 +47,7 @@ export function getSupabaseConfig() {
 
 // Initialize or retrieve existing client
 export function getSupabaseClient() {
+  if (supabaseOffline) return null;
   const cfg = getSupabaseConfig();
   
   if (!isValidSupabaseConfig(cfg.url, cfg.anonKey)) {

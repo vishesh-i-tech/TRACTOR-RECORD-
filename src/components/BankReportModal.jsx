@@ -1,22 +1,18 @@
 'use client';
 
 import React from 'react';
-import { 
-  X, 
-  Printer, 
-  Download, 
-  Landmark, 
-  TrendingUp
-} from 'lucide-react';
+import { X, Printer, Download, Landmark, TrendingUp } from 'lucide-react';
 
-export default function BankReportModal({ 
-  isOpen, 
-  onClose, 
-  machines = [], 
-  customers = [], 
-  jobs = [], 
+export default function BankReportModal({
+  isOpen,
+  onClose,
+  machines = [],
+  customers = [],
+  jobs = [],
   dieselLogs = [],
-  drivers = []
+  drivers = [],
+  maintenanceLogs = [],
+  businessProfile = { name: 'FleetKhata Agri & Infra', upiId: 'fleetkhata@upi' }
 }) {
   if (!isOpen) return null;
 
@@ -26,7 +22,7 @@ export default function BankReportModal({
 
   const totalDieselExpense = dieselLogs.reduce((sum, d) => sum + (d.totalCost || 0), 0);
   const driverSalaries = drivers.reduce((sum, d) => sum + (d.bhattaBalance || 0), 0);
-  const maintenanceExpenses = 0;
+  const maintenanceExpenses = maintenanceLogs.reduce((sum, m) => sum + (m.totalCost || 0), 0);
 
   const totalExpenses = totalDieselExpense + driverSalaries + maintenanceExpenses;
   const netOperatingProfit = totalRevenue - totalExpenses;
@@ -35,151 +31,169 @@ export default function BankReportModal({
     window.print();
   };
 
+  const handleDownloadCsv = () => {
+    const rows = [
+      ['FleetKhata Financial & Bank P&L Report', businessProfile?.name || 'FleetKhata'],
+      ['Generated Date', new Date().toISOString().split('T')[0]],
+      [],
+      ['SUMMARY METRIC', 'AMOUNT (INR)'],
+      ['Gross Revenue Billed', totalRevenue],
+      ['Collected Revenue', totalReceived],
+      ['Outstanding Receivables', totalOutstanding],
+      ['Diesel & Fuel Expense', totalDieselExpense],
+      ['Operator Bhatta & Salaries', driverSalaries],
+      ['Maintenance & Spares', maintenanceExpenses],
+      ['Net Operating Profit', netOperatingProfit],
+      [],
+      ['EQUIPMENT BREAKDOWN', 'REG NO', 'METER', 'REVENUE', 'FUEL COST', 'SPARES COST', 'NET UNIT PROFIT']
+    ];
+
+    machines.forEach((m) => {
+      const rev = jobs.filter(j => (j.machineId ? j.machineId === m.id : j.machine === m.name)).reduce((s, j) => s + (j.totalAmount || 0), 0);
+      const fuel = dieselLogs.filter(d => (d.machineId ? d.machineId === m.id : d.machine === m.name)).reduce((s, d) => s + (d.totalCost || 0), 0);
+      const maint = maintenanceLogs.filter(x => (x.machineId ? x.machineId === m.id : x.machineName === m.name)).reduce((s, x) => s + (x.totalCost || 0), 0);
+      rows.push([m.name, m.regNo, `${m.currentMeter || 0} ${m.meterUnit || 'hrs'}`, rev, fuel, maint, rev - fuel - maint]);
+    });
+
+    const csvContent = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fleet-pnl-statement-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="app-modal-overlay" onClick={onClose}>
-      <div 
-        className="app-modal-sheet"
-        style={{ maxWidth: 540 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-sheet-header">
+      <div className="app-modal-sheet" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-sheet-header no-print">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 42, height: 42, borderRadius: 12, background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 42, height: 42, borderRadius: 12, background: '#e8f2ef', color: '#0f3d33', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Landmark style={{ width: 22, height: 22 }} />
             </div>
             <div>
-              <div className="modal-sheet-title">Seasonal P&L Bank Statement</div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Certified operating income report for KCC and farm loans</div>
+              <div className="modal-sheet-title">Bank P&amp;L &amp; Machinery ROI Statement</div>
+              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Certified operating statement for machinery loans, KCC &amp; infra tenders</div>
             </div>
           </div>
-          <button onClick={onClose} className="sheet-close-btn">
-            <X style={{ width: 18, height: 18 }} />
-          </button>
+          <button onClick={onClose} className="sheet-close-btn"><X style={{ width: 18, height: 18 }} /></button>
         </div>
 
-        {/* Paper Statement */}
-        <div style={{ padding: 18, borderRadius: 16, background: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 18 }}>
-          
-          <div style={{ textAlign: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: 12 }}>
-            <div style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase' }}>
-              🚜 Kisan Custom Hiring Centre (CHC)
+        <div style={{ padding: 18, borderRadius: 14, background: '#f8f9f7', border: '1px solid #e4e6e2', display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 16 }}>
+          <div style={{ textAlign: 'center', borderBottom: '1px solid #e4e6e2', paddingBottom: 10 }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 800, color: '#14171a', textTransform: 'uppercase' }}>
+              {businessProfile?.name || 'FleetKhata Agri & Infra Fleet'}
             </div>
-            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 2 }}>
-              Certified Seasonal Operating Profit & Loss Summary
+            <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+              Seasonal &amp; Project Operating Profit &amp; Loss Summary
             </div>
-            <span style={{ fontSize: '0.68rem', color: '#2563eb', fontFamily: 'var(--font-mono)', marginTop: 4, display: 'inline-block' }}>
-              Date: {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+            <span style={{ fontSize: '0.68rem', color: '#0f3d33', fontFamily: 'var(--font-mono)', marginTop: 4, display: 'inline-block' }}>
+              Statement Date: {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
             </span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            
-            <div style={{ padding: 12, borderRadius: 12, background: '#ecfdf5', border: '1px solid #d1fae5', display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <div style={{ padding: 12, borderRadius: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', display: 'flex', flexDirection: 'column', gap: 5 }}>
               <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#065f46', display: 'flex', alignItems: 'center', gap: 4 }}>
                 <TrendingUp style={{ width: 14, height: 14 }} /> Gross Revenue
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                <span style={{ color: '#047857' }}>Total Billed:</span>
-                <strong style={{ fontFamily: 'var(--font-mono)', color: '#065f46' }}>₹{totalRevenue.toLocaleString('en-IN')}</strong>
+                <span>Total Billed:</span>
+                <strong style={{ fontFamily: 'var(--font-mono)' }}>₹{totalRevenue.toLocaleString('en-IN')}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                <span style={{ color: '#047857' }}>Collected:</span>
-                <span style={{ fontFamily: 'var(--font-mono)', color: '#059669', fontWeight: 700 }}>₹{totalReceived.toLocaleString('en-IN')}</span>
+                <span>Collected:</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#059669' }}>₹{totalReceived.toLocaleString('en-IN')}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                <span style={{ color: '#047857' }}>Receivable:</span>
-                <span style={{ fontFamily: 'var(--font-mono)', color: '#b45309', fontWeight: 700 }}>₹{totalOutstanding.toLocaleString('en-IN')}</span>
+                <span>Receivable:</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#d97706' }}>₹{totalOutstanding.toLocaleString('en-IN')}</span>
               </div>
             </div>
 
-            <div style={{ padding: 12, borderRadius: 12, background: '#fef2f2', border: '1px solid #fee2e2', display: 'flex', flexDirection: 'column', gap: 5 }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#991b1b' }}>
-                Operating Costs
+            <div style={{ padding: 12, borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#991b1b' }}>Operating Costs</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                <span>Diesel &amp; Fuel:</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>₹{totalDieselExpense.toLocaleString('en-IN')}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                <span style={{ color: '#b91c1c' }}>Fuel (Diesel):</span>
-                <span style={{ fontFamily: 'var(--font-mono)', color: '#dc2626', fontWeight: 600 }}>₹{totalDieselExpense.toLocaleString('en-IN')}</span>
+                <span>Operator Bhatta:</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>₹{driverSalaries.toLocaleString('en-IN')}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                <span style={{ color: '#b91c1c' }}>Driver Bhatta:</span>
-                <span style={{ fontFamily: 'var(--font-mono)', color: '#dc2626', fontWeight: 600 }}>₹{driverSalaries.toLocaleString('en-IN')}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                <span style={{ color: '#b91c1c' }}>Service / Spares:</span>
-                <span style={{ fontFamily: 'var(--font-mono)', color: '#dc2626', fontWeight: 600 }}>₹{maintenanceExpenses.toLocaleString('en-IN')}</span>
+                <span>Service / Spares:</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>₹{maintenanceExpenses.toLocaleString('en-IN')}</span>
               </div>
             </div>
-
           </div>
 
-          {/* Net Profit Banner */}
-          <div style={{ padding: 14, borderRadius: 14, background: '#ffffff', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 4px 12px rgba(0,0,0,0.03)' }}>
+          <div style={{ padding: 14, borderRadius: 10, background: '#14171a', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', display: 'block' }}>
-                Net Operating Profit
-              </span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1.4rem', fontWeight: 800, color: netOperatingProfit > 0 ? '#10b981' : netOperatingProfit < 0 ? '#dc2626' : '#0f172a' }}>
+              <span style={{ fontSize: '0.68rem', color: '#9ca3af', textTransform: 'uppercase', display: 'block' }}>Net Operating Profit</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1.45rem', fontWeight: 800, color: netOperatingProfit >= 0 ? '#34d399' : '#f87171' }}>
                 ₹{netOperatingProfit.toLocaleString('en-IN')}
               </span>
             </div>
-            {netOperatingProfit > 0 ? (
-              <span className="badge-soft-green" style={{ padding: '4px 10px', borderRadius: 999, fontSize: '0.72rem', fontWeight: 700 }}>
-                Strong Margin
-              </span>
-            ) : netOperatingProfit < 0 ? (
-              <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: '0.72rem', fontWeight: 700, background: '#fef2f2', color: '#dc2626', border: '1px solid #fee2e2' }}>
-                Operating Deficit
-              </span>
-            ) : (
-              <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: '0.72rem', fontWeight: 700, background: '#f1f5f9', color: '#475569', border: '1px solid #e2e8f0' }}>
-                Balanced (₹0)
-              </span>
-            )}
+            <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: '0.72rem', fontWeight: 700, background: netOperatingProfit > 0 ? '#0f3d33' : '#374151' }}>
+              {netOperatingProfit > 0 ? 'Profitable Operations' : netOperatingProfit < 0 ? 'Operating Deficit' : 'Balanced'}
+            </span>
           </div>
 
+          {/* Machine-wise Break-Even & P&L */}
           <div>
-            <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>
-              Asset Utilization Summary:
+            <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>
+              Equipment-Wise P&amp;L &amp; Break-Even Summary
             </span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {machines.length === 0 ? (
-                <div style={{ padding: '12px 14px', borderRadius: 10, background: '#ffffff', border: '1px dashed #cbd5e1', textAlign: 'center', color: '#94a3b8', fontSize: '0.75rem' }}>
-                  No machines registered yet. Fleet records will appear here as machinery is added.
+                <div style={{ padding: 12, textAlign: 'center', fontSize: '0.75rem', color: '#64748b', background: '#fff', borderRadius: 8 }}>
+                  No equipment registered yet.
                 </div>
               ) : (
-                machines.map(m => (
-                  <div key={m.id} style={{ padding: '6px 10px', borderRadius: 8, background: '#ffffff', border: '1px solid #edf2f7', display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                    <span style={{ fontWeight: 600, color: '#0f172a' }}>{m.name}</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', color: '#64748b' }}>
-                      Meter: <strong>{(m.currentMeter || 0).toFixed(1)} hrs</strong> | Burn: {m.expectedBurnRate || 0} L/hr
-                    </span>
-                  </div>
-                ))
+                machines.map((m) => {
+                  const rev = jobs.filter(j => (j.machineId ? j.machineId === m.id : j.machine === m.name)).reduce((s, j) => s + (j.totalAmount || 0), 0);
+                  const fuel = dieselLogs.filter(d => (d.machineId ? d.machineId === m.id : d.machine === m.name)).reduce((s, d) => s + (d.totalCost || 0), 0);
+                  const maint = maintenanceLogs.filter(x => (x.machineId ? x.machineId === m.id : x.machineName === m.name)).reduce((s, x) => s + (x.totalCost || 0), 0);
+                  const net = rev - fuel - maint;
+                  const roiPct = m.purchaseCost > 0 ? Math.min(100, Math.max(0, Math.round((net / m.purchaseCost) * 100))) : null;
+
+                  return (
+                    <div key={m.id} style={{ padding: '8px 10px', borderRadius: 8, background: '#ffffff', border: '1px solid #e4e6e2', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', gap: 8 }}>
+                      <div>
+                        <strong style={{ color: '#14171a' }}>{m.name}</strong>
+                        <div style={{ fontSize: '0.68rem', color: '#64748b', fontFamily: 'var(--font-mono)' }}>
+                          Rev ₹{rev.toLocaleString('en-IN')} • Fuel ₹{fuel.toLocaleString('en-IN')} • Spares ₹{maint.toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
+                        <strong style={{ color: net >= 0 ? '#059669' : '#dc2626' }}>
+                          {net >= 0 ? '+' : ''}₹{net.toLocaleString('en-IN')}
+                        </strong>
+                        {roiPct !== null && (
+                          <div style={{ fontSize: '0.65rem', color: '#64748b' }}>ROI: {roiPct}%</div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>
-
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button
-            onClick={handlePrint}
-            className="btn-full-action"
-            style={{ flex: 1, padding: '12px' }}
-          >
-            <Printer style={{ width: 16, height: 16 }} />
-            <span>Print Report</span>
+        <div className="no-print" style={{ display: 'flex', gap: 10 }}>
+          <button type="button" onClick={handlePrint} className="btn-primary-forest" style={{ flex: 1, padding: '11px' }}>
+            <Printer style={{ width: 15, height: 15 }} />
+            <span>Print / Save PDF</span>
           </button>
-          <button
-            onClick={() => alert("Official PDF Statement downloaded")}
-            className="amount-chip-btn"
-            style={{ flex: 1, padding: '12px', background: '#f8fafc', color: '#0f172a' }}
-          >
-            <Download style={{ width: 16, height: 16 }} />
-            <span>Download PDF</span>
+          <button type="button" onClick={handleDownloadCsv} className="btn-outline-clean" style={{ flex: 1, padding: '11px' }}>
+            <Download style={{ width: 15, height: 15 }} />
+            <span>Export CSV Ledger</span>
           </button>
         </div>
-
       </div>
     </div>
   );

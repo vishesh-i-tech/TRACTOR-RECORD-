@@ -1,36 +1,37 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { 
-  getSupabaseClient, 
-  getSupabaseConfig, 
-  setSupabaseConfig, 
-  isValidSupabaseConfig 
+import {
+  getSupabaseClient,
+  getSupabaseConfig,
+  setSupabaseConfig,
+  isValidSupabaseConfig,
+  markSupabaseOffline
 } from '../lib/supabaseClient';
 
 const AuthContext = createContext(null);
 
 const DEMO_USERS = {
   owner: {
-    id: 'usr-owner-001',
-    email: 'surinder@tractorrecord.com',
+    id: 'usr-demo-owner',
+    email: 'surinder@fleetkhata.in',
     name: 'Surinder Thakur',
     role: 'owner',
     avatar: 'ST',
   },
   munshi: {
-    id: 'usr-munshi-002',
-    email: 'radhe.munshi@tractorrecord.com',
-    name: 'Radhe Shyam (Accountant)',
+    id: 'usr-demo-munshi',
+    email: 'radhe.munshi@fleetkhata.in',
+    name: 'Radhe Shyam (Munshi)',
     role: 'munshi',
     avatar: 'RS',
   },
   driver: {
-    id: 'usr-driver-003',
-    email: 'sukhwinder@tractorrecord.com',
-    name: 'Sukhwinder Singh (Driver)',
+    id: 'usr-demo-driver',
+    email: 'ramvilas@fleetkhata.in',
+    name: 'Ramvilas Yadav (Operator)',
     role: 'driver',
-    avatar: 'SS',
+    avatar: 'RY',
   }
 };
 
@@ -40,9 +41,8 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [supabaseConfig, setConfigState] = useState({ url: '', anonKey: '', source: 'none' });
   const [isSupabaseLive, setIsSupabaseLive] = useState(false);
-  const [connectionMessage, setConnectionMessage] = useState('');
+  const [connectionMessage, setConnectionMessage] = useState('Running on Local SQLite Engine');
 
-  // Check session and initialize on mount
   useEffect(() => {
     let existingUser = null;
     if (typeof window !== 'undefined') {
@@ -50,11 +50,8 @@ export function AuthProvider({ children }) {
       if (stored) {
         try {
           const parsed = JSON.parse(stored);
-          // Purge legacy dummy mock accounts
-          if (parsed && parsed.email && !parsed.email.includes('farm.com') && !parsed.id?.startsWith('usr-owner-001')) {
+          if (parsed && parsed.email) {
             existingUser = parsed;
-          } else {
-            sessionStorage.removeItem('tr_session_user');
           }
         } catch (e) {
           sessionStorage.removeItem('tr_session_user');
@@ -70,20 +67,21 @@ export function AuthProvider({ children }) {
 
         const client = getSupabaseClient();
         if (client) {
-          // Test live connection
           try {
-            const { data, error } = await client.from('customers').select('count', { count: 'exact', head: true });
+            const { error } = await client.from('customers').select('count', { count: 'exact', head: true });
             if (!error) {
+              markSupabaseOffline(false);
               setIsSupabaseLive(true);
               setConnectionMessage('Connected to live Supabase DB');
             } else {
-              setConnectionMessage(`Supabase keys set, but DB query returned: ${error.message}`);
+              markSupabaseOffline(true);
+              setConnectionMessage(`Supabase unreachable (${error.message}) - using Local SQLite`);
             }
           } catch (e) {
-            setConnectionMessage('Supabase client initialized');
+            markSupabaseOffline(true);
+            setConnectionMessage('Using Local SQLite Engine');
           }
 
-          // Listen to auth changes if Supabase session alters
           const { data: authListener } = client.auth.onAuthStateChange((_event, newSession) => {
             setSession(newSession);
             if (newSession?.user) {
@@ -95,6 +93,9 @@ export function AuthProvider({ children }) {
                 avatar: (newSession.user.user_metadata?.full_name || 'U').substring(0, 2).toUpperCase(),
               };
               setUser(u);
+              if (typeof window !== 'undefined') {
+                sessionStorage.setItem('tr_session_user', JSON.stringify(u));
+              }
             }
           });
 
@@ -112,7 +113,6 @@ export function AuthProvider({ children }) {
     initAuth();
   }, []);
 
-  // Local SQLite authentication helpers
   const localSignIn = async (email, password) => {
     const res = await fetch('/api/db', {
       method: 'POST',
@@ -137,9 +137,9 @@ export function AuthProvider({ children }) {
     const res = await fetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        action: 'auth_signup', 
-        data: { email, password, name: fullName, role } 
+      body: JSON.stringify({
+        action: 'auth_signup',
+        data: { email, password, name: fullName, role }
       })
     });
     const result = await res.json();
@@ -156,7 +156,6 @@ export function AuthProvider({ children }) {
     return result;
   };
 
-  // Sign In with email & password
   const signIn = async (email, password) => {
     const client = getSupabaseClient();
     if (client && isSupabaseLive) {
@@ -179,17 +178,14 @@ export function AuthProvider({ children }) {
         return data;
       } catch (err) {
         if (err.message && (err.message.includes('fetch') || err.message.includes('network') || err.message.includes('NetworkError'))) {
-          console.warn('Supabase signin offline, falling back to local SQLite:', err.message);
           return await localSignIn(email, password);
         }
         throw err;
       }
-    } else {
-      return await localSignIn(email, password);
     }
+    return await localSignIn(email, password);
   };
 
-  // Sign Up with email, password, full name, and role
   const signUp = async (email, password, fullName, role = 'owner') => {
     const client = getSupabaseClient();
     if (client && isSupabaseLive) {
@@ -198,10 +194,7 @@ export function AuthProvider({ children }) {
           email,
           password,
           options: {
-            data: {
-              full_name: fullName,
-              role: role
-            }
+            data: { full_name: fullName, role }
           }
         });
         if (error) throw error;
@@ -219,17 +212,14 @@ export function AuthProvider({ children }) {
         return data;
       } catch (err) {
         if (err.message && (err.message.includes('fetch') || err.message.includes('network') || err.message.includes('NetworkError'))) {
-          console.warn('Supabase signup offline, falling back to local SQLite:', err.message);
           return await localSignUp(email, password, fullName, role);
         }
         throw err;
       }
-    } else {
-      return await localSignUp(email, password, fullName, role);
     }
+    return await localSignUp(email, password, fullName, role);
   };
 
-  // Sign Out (Takes user back to the Authentication Screen)
   const signOut = async () => {
     const client = getSupabaseClient();
     if (client) {
@@ -241,12 +231,9 @@ export function AuthProvider({ children }) {
     setSession(null);
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('tr_session_user');
-      localStorage.removeItem('tr_active_user');
-      localStorage.removeItem('tr_is_authenticated');
     }
   };
 
-  // 1-Click Instant Demo Login
   const demoLogin = (role = 'owner') => {
     const selected = DEMO_USERS[role] || DEMO_USERS.owner;
     setUser(selected);
@@ -256,8 +243,19 @@ export function AuthProvider({ children }) {
     return selected;
   };
 
-  // Update Supabase Project URL & Anon Key
+  const updateUserRole = (targetRole) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, role: targetRole };
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('tr_session_user', JSON.stringify(updated));
+      }
+      return updated;
+    });
+  };
+
   const updateSupabaseKeys = async (url, anonKey) => {
+    markSupabaseOffline(false);
     const newClient = setSupabaseConfig(url, anonKey);
     const newCfg = getSupabaseConfig();
     setConfigState(newCfg);
@@ -269,21 +267,19 @@ export function AuthProvider({ children }) {
           setIsSupabaseLive(true);
           setConnectionMessage('Successfully connected to Supabase DB!');
           return { success: true, message: 'Connected to Supabase DB successfully!' };
-        } else {
-          setIsSupabaseLive(false);
-          setConnectionMessage(`Connection error: ${error.message}`);
-          return { success: false, message: `Connected to Supabase, but: ${error.message}. Make sure tables exist.` };
         }
+        setIsSupabaseLive(false);
+        setConnectionMessage(`Connection error: ${error.message}`);
+        return { success: false, message: `Connected to Supabase, but: ${error.message}. Make sure tables exist.` };
       } catch (err) {
         setIsSupabaseLive(false);
         setConnectionMessage(`Test query failed: ${err.message}`);
         return { success: false, message: err.message };
       }
-    } else {
-      setIsSupabaseLive(false);
-      setConnectionMessage('Invalid URL or Anon Key format');
-      return { success: false, message: 'Invalid Supabase URL or Key' };
     }
+    setIsSupabaseLive(false);
+    setConnectionMessage('Invalid URL or Anon Key format');
+    return { success: false, message: 'Invalid Supabase URL or Key' };
   };
 
   return (
@@ -300,6 +296,7 @@ export function AuthProvider({ children }) {
         signUp,
         signOut,
         demoLogin,
+        updateUserRole,
         updateSupabaseKeys
       }}
     >

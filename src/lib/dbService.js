@@ -1,24 +1,24 @@
 import { getSupabaseClient } from './supabaseClient';
 
+// -------------------------------------------------------------
+// Supabase Cloud Service Methods (with graceful fallback)
+// -------------------------------------------------------------
+
 export async function fetchSupabaseCustomers(fallbackData = []) {
   const client = getSupabaseClient();
   if (!client) return fallbackData;
 
   try {
-    const { data, error } = await client
-      .from('customers')
-      .select('*')
-      .order('name');
-
-    if (error || !data || data.length === 0) {
-      return fallbackData;
-    }
+    const { data, error } = await client.from('customers').select('*').order('name');
+    if (error || !data || data.length === 0) return fallbackData;
 
     return data.map(item => ({
       id: item.id,
       name: item.name,
+      customerType: item.customer_type || 'Farmer',
       village: item.village || '',
       phone: item.phone || '',
+      gstin: item.gstin || '',
       trustScore: item.trust_score ?? 80,
       creditLimit: parseFloat(item.credit_limit || 50000),
       totalBilled: parseFloat(item.total_billed || 0),
@@ -26,10 +26,10 @@ export async function fetchSupabaseCustomers(fallbackData = []) {
       balance: parseFloat(item.balance || 0),
       mandiDay: item.mandi_day || 'Monday',
       barterPaid: item.barter_paid || 'None',
-      lastJobDate: item.last_job_date || 'Oct 23, 2026',
+      lastJobDate: item.last_job_date || 'Today',
     }));
   } catch (err) {
-    console.warn('Supabase customers query fallback to local:', err);
+    console.warn('Supabase customers query fallback:', err);
     return fallbackData;
   }
 }
@@ -39,20 +39,16 @@ export async function fetchSupabaseMachines(fallbackData = []) {
   if (!client) return fallbackData;
 
   try {
-    const { data, error } = await client
-      .from('machines')
-      .select('*')
-      .order('name');
-
-    if (error || !data || data.length === 0) {
-      return fallbackData;
-    }
+    const { data, error } = await client.from('machines').select('*').order('name');
+    if (error || !data || data.length === 0) return fallbackData;
 
     return data.map(item => ({
       id: item.id,
       name: item.name,
+      category: item.category || 'Tractor',
       regNo: item.reg_no,
       hp: item.hp || '50 HP',
+      meterUnit: item.meter_unit || 'Hours',
       assignedDriver: item.assigned_driver || 'Unassigned',
       currentMeter: parseFloat(item.current_meter || 0),
       fuelCapacity: parseFloat(item.fuel_capacity || 60),
@@ -64,13 +60,16 @@ export async function fetchSupabaseMachines(fallbackData = []) {
       dailyHours: parseFloat(item.daily_hours || 0),
       hourlyBurnRate: parseFloat(item.hourly_burn_rate || 4.5),
       expectedBurnRate: parseFloat(item.expected_burn_rate || 4.5),
+      hourlyRate: parseFloat(item.hourly_rate || 900),
+      purchaseCost: parseFloat(item.purchase_cost || 0),
       rcExpiry: item.rc_expiry || '2029-08-14',
       insuranceExpiry: item.insurance_expiry || '2026-11-18',
       pucExpiry: item.puc_expiry || '2027-02-10',
       fitnessExpiry: item.fitness_expiry || '2028-05-12',
+      permitExpiry: item.permit_expiry || '2028-05-12',
     }));
   } catch (err) {
-    console.warn('Supabase machines query fallback to local:', err);
+    console.warn('Supabase machines query fallback:', err);
     return fallbackData;
   }
 }
@@ -80,14 +79,8 @@ export async function fetchSupabaseJobs(fallbackData = []) {
   if (!client) return fallbackData;
 
   try {
-    const { data, error } = await client
-      .from('field_jobs')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error || !data || data.length === 0) {
-      return fallbackData;
-    }
+    const { data, error } = await client.from('field_jobs').select('*').order('created_at', { ascending: false });
+    if (error || !data || data.length === 0) return fallbackData;
 
     return data.map(item => ({
       id: item.id,
@@ -102,17 +95,19 @@ export async function fetchSupabaseJobs(fallbackData = []) {
       billingType: item.billing_type,
       rate: parseFloat(item.rate || 900),
       units: parseFloat(item.units || 1),
+      advancePaid: parseFloat(item.advance_paid || 0),
       totalAmount: parseFloat(item.total_amount || 0),
       startMeter: parseFloat(item.start_meter || 0),
       endMeter: parseFloat(item.end_meter || 0),
       fieldLocation: item.field_location,
+      challanNo: item.challan_no || '',
       gpsVerified: item.gps_verified ?? true,
       gpsCoords: item.gps_coords || '22.7533° N, 78.3582° E',
       hasPhotoProof: item.has_photo_proof ?? true,
       isPaid: item.is_paid ?? false,
     }));
   } catch (err) {
-    console.warn('Supabase field_jobs query fallback to local:', err);
+    console.warn('Supabase field_jobs query fallback:', err);
     return fallbackData;
   }
 }
@@ -122,14 +117,8 @@ export async function fetchSupabaseDieselLogs(fallbackData = []) {
   if (!client) return fallbackData;
 
   try {
-    const { data, error } = await client
-      .from('diesel_logs')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error || !data || data.length === 0) {
-      return fallbackData;
-    }
+    const { data, error } = await client.from('diesel_logs').select('*').order('created_at', { ascending: false });
+    if (error || !data || data.length === 0) return fallbackData;
 
     return data.map(item => ({
       id: item.id,
@@ -146,7 +135,7 @@ export async function fetchSupabaseDieselLogs(fallbackData = []) {
       anomalyAlert: item.anomaly_alert ?? false,
     }));
   } catch (err) {
-    console.warn('Supabase diesel_logs query fallback to local:', err);
+    console.warn('Supabase diesel_logs query fallback:', err);
     return fallbackData;
   }
 }
@@ -154,7 +143,6 @@ export async function fetchSupabaseDieselLogs(fallbackData = []) {
 export async function insertSupabaseJob(job) {
   const client = getSupabaseClient();
   if (!client) return false;
-
   try {
     const { error } = await client.from('field_jobs').insert([{
       id: job.id,
@@ -178,11 +166,8 @@ export async function insertSupabaseJob(job) {
       has_photo_proof: job.hasPhotoProof,
       is_paid: job.isPaid,
     }]);
-
-    if (error) console.warn('Supabase insert job error:', error);
     return !error;
-  } catch (err) {
-    console.warn('Supabase insertJob failed:', err);
+  } catch {
     return false;
   }
 }
@@ -190,7 +175,6 @@ export async function insertSupabaseJob(job) {
 export async function insertSupabaseDiesel(diesel) {
   const client = getSupabaseClient();
   if (!client) return false;
-
   try {
     const { error } = await client.from('diesel_logs').insert([{
       id: diesel.id,
@@ -202,15 +186,12 @@ export async function insertSupabaseDiesel(diesel) {
       total_cost: diesel.totalCost,
       pump_name: diesel.pumpName,
       meter_reading_at_fill: diesel.meterReadingAtFill,
-      receipt_photo: diesel.receiptPhoto,
+      receipt_photo: Boolean(diesel.receiptPhoto),
       consumption_status: diesel.consumptionStatus,
       anomaly_alert: diesel.anomalyAlert,
     }]);
-
-    if (error) console.warn('Supabase insert diesel error:', error);
     return !error;
-  } catch (err) {
-    console.warn('Supabase insertDiesel failed:', err);
+  } catch {
     return false;
   }
 }
@@ -218,7 +199,6 @@ export async function insertSupabaseDiesel(diesel) {
 export async function insertSupabaseMachine(machine) {
   const client = getSupabaseClient();
   if (!client) return false;
-
   try {
     const { error } = await client.from('machines').insert([{
       id: machine.id,
@@ -241,11 +221,8 @@ export async function insertSupabaseMachine(machine) {
       puc_expiry: machine.pucExpiry,
       fitness_expiry: machine.fitnessExpiry,
     }]);
-
-    if (error) console.warn('Supabase insert machine error:', error);
     return !error;
-  } catch (err) {
-    console.warn('Supabase insertMachine failed:', err);
+  } catch {
     return false;
   }
 }
@@ -253,7 +230,6 @@ export async function insertSupabaseMachine(machine) {
 export async function insertSupabaseCustomer(customer) {
   const client = getSupabaseClient();
   if (!client) return false;
-
   try {
     const { error } = await client.from('customers').insert([{
       id: customer.id,
@@ -267,13 +243,10 @@ export async function insertSupabaseCustomer(customer) {
       balance: customer.balance || 0,
       mandi_day: customer.mandiDay || 'Monday',
       barter_paid: customer.barterPaid || 'None',
-      last_job_date: customer.lastJobDate || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      last_job_date: customer.lastJobDate || 'Today',
     }]);
-
-    if (error) console.warn('Supabase insert customer error:', error);
     return !error;
-  } catch (err) {
-    console.warn('Supabase insertCustomer failed:', err);
+  } catch {
     return false;
   }
 }
@@ -281,6 +254,15 @@ export async function insertSupabaseCustomer(customer) {
 // -------------------------------------------------------------
 // SQLite Client Service Methods (Next.js API route /api/db)
 // -------------------------------------------------------------
+
+async function postDbAction(action, data = {}) {
+  const res = await fetch('/api/db', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, data })
+  });
+  return res.json();
+}
 
 export async function fetchSqliteSnapshot() {
   try {
@@ -297,7 +279,6 @@ export async function fetchSqliteSnapshot() {
 export async function fetchSqliteStats() {
   try {
     const res = await fetch('/api/db?type=stats');
-    if (!res.ok) throw new Error('Failed to fetch SQLite stats');
     const json = await res.json();
     if (json.success) return json.stats;
   } catch (err) {
@@ -308,79 +289,101 @@ export async function fetchSqliteStats() {
 
 export async function insertSqliteCustomer(customer) {
   try {
-    await fetch('/api/db', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'insert_customer', data: customer })
-    });
+    return await postDbAction('insert_customer', customer);
   } catch (err) {
     console.warn('SQLite insert customer error:', err);
+    return null;
   }
 }
 
 export async function insertSqliteMachine(machine) {
   try {
-    await fetch('/api/db', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'insert_machine', data: machine })
-    });
+    return await postDbAction('insert_machine', machine);
   } catch (err) {
     console.warn('SQLite insert machine error:', err);
+    return null;
+  }
+}
+
+export async function updateSqliteMachineStatus(machineId, status) {
+  try {
+    return await postDbAction('update_machine_status', { machineId, status });
+  } catch (err) {
+    console.warn('SQLite update machine status error:', err);
+    return null;
   }
 }
 
 export async function insertSqliteJob(job) {
   try {
-    await fetch('/api/db', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'insert_job', data: job })
-    });
+    return await postDbAction('insert_job', job);
   } catch (err) {
     console.warn('SQLite insert job error:', err);
+    return null;
   }
 }
 
 export async function insertSqliteDiesel(diesel) {
   try {
-    await fetch('/api/db', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'insert_diesel', data: diesel })
-    });
+    return await postDbAction('insert_diesel', diesel);
   } catch (err) {
     console.warn('SQLite insert diesel error:', err);
+    return null;
+  }
+}
+
+export async function insertSqliteMaintenance(log) {
+  try {
+    return await postDbAction('insert_maintenance', log);
+  } catch (err) {
+    console.warn('SQLite insert maintenance error:', err);
+    return null;
+  }
+}
+
+export async function insertSqliteBooking(booking) {
+  try {
+    return await postDbAction('insert_booking', booking);
+  } catch (err) {
+    console.warn('SQLite insert booking error:', err);
+    return null;
+  }
+}
+
+export async function updateSqliteBookingStatus(bookingId, status) {
+  try {
+    return await postDbAction('update_booking_status', { bookingId, status });
+  } catch (err) {
+    console.warn('SQLite update booking status error:', err);
+    return null;
   }
 }
 
 export async function addSqlitePayment(customerId, amount, mode, barterDetail) {
   try {
-    await fetch('/api/db', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        action: 'add_payment', 
-        data: { customerId, amount, mode, barterDetail } 
-      })
-    });
+    return await postDbAction('add_payment', { customerId, amount, mode, barterDetail });
   } catch (err) {
     console.warn('SQLite add payment error:', err);
+    return null;
   }
 }
 
 export async function insertSqliteDriver(driver) {
   try {
-    const res = await fetch('/api/db', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'insert_driver', data: driver })
-    });
-    const json = await res.json();
+    const json = await postDbAction('insert_driver', driver);
     return json?.data || driver;
   } catch (err) {
     console.warn('SQLite insert driver error:', err);
     return driver;
+  }
+}
+
+export async function executeSqliteDriverAction(payload) {
+  try {
+    return await postDbAction('driver_action', payload);
+  } catch (err) {
+    console.warn('SQLite driver action error:', err);
+    return null;
   }
 }
 
@@ -397,12 +400,27 @@ export async function fetchSqliteRates() {
 
 export async function saveSqliteRates(rates) {
   try {
-    await fetch('/api/db', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'save_rates', data: rates })
-    });
+    return await postDbAction('save_rates', rates);
   } catch (err) {
     console.warn('saveSqliteRates error:', err);
+    return null;
+  }
+}
+
+export async function saveSqliteBusinessProfile(profile) {
+  try {
+    return await postDbAction('save_business_profile', profile);
+  } catch (err) {
+    console.warn('saveSqliteBusinessProfile error:', err);
+    return null;
+  }
+}
+
+export async function loadSqliteDemoDataset() {
+  try {
+    return await postDbAction('load_demo_data', {});
+  } catch (err) {
+    console.warn('loadSqliteDemoDataset error:', err);
+    return null;
   }
 }

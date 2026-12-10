@@ -1,35 +1,30 @@
 'use client';
 
 import React, { useState } from 'react';
-import { 
-  X, 
-  UserPlus, 
-  CheckCircle2, 
-  AlertCircle, 
-  Phone, 
-  MapPin, 
-  ShieldCheck, 
-  CreditCard, 
+import {
+  X,
+  UserPlus,
+  CheckCircle2,
+  AlertCircle,
+  Phone,
+  MapPin,
+  ShieldCheck,
+  CreditCard,
   Calendar,
-  Sparkles
+  Building2,
+  Tractor
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-
-const VILLAGE_PRESETS = [
-  'Pipariya Kalan',
-  'Sobhapur',
-  'Semri Harchand',
-  'Bankhedi',
-  'Sandia'
-];
 
 export default function AddCustomerModal({ isOpen, onClose, onSaveCustomer }) {
   const { language } = useLanguage();
 
+  const [customerType, setCustomerType] = useState('Farmer');
   const [name, setName] = useState('');
   const [village, setVillage] = useState('');
   const [phone, setPhone] = useState('');
-  const [creditLimit, setCreditLimit] = useState(50000);
+  const [gstin, setGstin] = useState('');
+  const [creditLimit, setCreditLimit] = useState(75000);
   const [openingBalance, setOpeningBalance] = useState(0);
   const [mandiDay, setMandiDay] = useState('Monday');
   const [trustScore, setTrustScore] = useState(85);
@@ -44,71 +39,73 @@ export default function AddCustomerModal({ isOpen, onClose, onSaveCustomer }) {
     setError('');
 
     if (!name.trim()) {
-      setError(language === 'hi' ? 'कृपया किसान का नाम दर्ज करें' : 'Please enter farmer / customer name');
+      setError(language === 'hi' ? 'कृपया ग्राहक या कंपनी का नाम दर्ज करें' : 'Please enter client or company name');
       return;
     }
     if (!village.trim()) {
-      setError(language === 'hi' ? 'कृपया गाँव या स्थान का नाम दर्ज करें' : 'Please enter village or location');
+      setError(language === 'hi' ? 'कृपया गाँव या प्रोजेक्ट साइट दर्ज करें' : 'Please enter village or project site location');
       return;
     }
 
+    const openBal = parseFloat(openingBalance) || 0;
     const newCustomer = {
       id: `c-${Date.now()}`,
       name: name.trim(),
+      customerType,
       village: village.trim(),
-      phone: phone.trim() || '98000 00000',
-      trustScore: parseInt(trustScore) || 85,
+      phone: phone.trim() || '',
+      gstin: gstin.trim().toUpperCase(),
+      trustScore: parseInt(trustScore, 10) || 85,
       creditLimit: parseFloat(creditLimit) || 50000,
-      totalBilled: parseFloat(openingBalance) || 0,
+      totalBilled: openBal,
       totalPaid: 0,
-      balance: parseFloat(openingBalance) || 0,
+      balance: openBal,
       mandiDay: mandiDay || 'Monday',
       barterPaid: 'None',
       lastJobDate: 'New Account',
-      history: openingBalance > 0 ? [
+      history: openBal > 0 ? [
         {
           date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
           implement: 'Opening Khata Balance',
           units: '-',
-          amount: parseFloat(openingBalance),
+          amount: openBal,
           status: 'Credit'
         }
       ] : []
     };
 
     onSaveCustomer(newCustomer);
-    setSuccessMsg(language === 'hi' ? 'किसान खाता सफलतापूर्वक जोड़ा गया!' : 'Farmer account created successfully!');
-    
+    setSuccessMsg(language === 'hi' ? 'खाता सफलतापूर्वक बनाया गया!' : 'Client Khata registered!');
+
     setTimeout(() => {
       setSuccessMsg('');
       setName('');
       setVillage('');
       setPhone('');
+      setGstin('');
       setOpeningBalance(0);
-      setCreditLimit(50000);
       onClose();
-    }, 700);
+    }, 450);
   };
 
   return (
     <div className="app-modal-overlay" onClick={onClose}>
-      <div 
-        className="app-modal-sheet" 
+      <div
+        className="app-modal-sheet"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 520, maxHeight: '90vh', overflowY: 'auto' }}
+        style={{ maxWidth: 540 }}
       >
-        {/* Header */}
         <div className="modal-sheet-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 42, height: 42, borderRadius: 12, background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 42, height: 42, borderRadius: 12, background: '#e8f2ef', color: '#0f3d33', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <UserPlus style={{ width: 22, height: 22 }} />
             </div>
             <div>
               <div className="modal-sheet-title">
-                {language === 'hi' ? 'नया किसान (खाता) जोड़ें' : 'Add New Farmer / Customer'}
+                {language === 'hi' ? 'नया ग्राहक / कॉन्ट्रैक्टर खाता जोड़ें' : 'Add Client / Contractor Site'}
               </div>
               <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                {language === 'hi' ? 'उधार खाता, साख स्कोर व संपर्क विवरण दर्ज करें' : 'Setup credit ledger, contact info & Mandi settlement'}
+                {language === 'hi' ? 'किसान या निर्माण ठेकेदार के लिए उधार सीमा व खाता बनाएं' : 'Create digital khata for a farmer, builder, or infrastructure project'}
               </div>
             </div>
           </div>
@@ -117,153 +114,157 @@ export default function AddCustomerModal({ isOpen, onClose, onSaveCustomer }) {
           </button>
         </div>
 
-        {/* Success / Error Alerts */}
+        {/* Client Type Switcher */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
+          <button
+            type="button"
+            onClick={() => { setCustomerType('Farmer'); setCreditLimit(60000); }}
+            className={`auth-role-pill-btn ${customerType === 'Farmer' ? 'active' : ''}`}
+            style={{ padding: '10px' }}
+          >
+            <Tractor style={{ width: 15, height: 15 }} />
+            <span>{language === 'hi' ? 'किसान (कृषि)' : 'Farmer / Agri Client'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { setCustomerType('Contractor / Site'); setCreditLimit(250000); }}
+            className={`auth-role-pill-btn ${customerType === 'Contractor / Site' ? 'active' : ''}`}
+            style={{ padding: '10px' }}
+          >
+            <Building2 style={{ width: 15, height: 15 }} />
+            <span>{language === 'hi' ? 'ठेकेदार / निर्माण साइट' : 'Contractor / Infra Site'}</span>
+          </button>
+        </div>
+
         {error && (
-          <div style={{ margin: '12px 0', padding: '10px 14px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <AlertCircle style={{ width: 16, height: 16 }} />
-            <span>{error}</span>
+          <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AlertCircle style={{ width: 16, height: 16 }} /> <span>{error}</span>
           </div>
         )}
 
         {successMsg && (
-          <div style={{ margin: '12px 0', padding: '10px 14px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#047857', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <CheckCircle2 style={{ width: 16, height: 16 }} />
-            <span>{successMsg}</span>
+          <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#047857', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <CheckCircle2 style={{ width: 16, height: 16 }} /> <span>{successMsg}</span>
           </div>
         )}
 
-        {/* Quick Village Presets */}
-        <div style={{ margin: '14px 0 16px' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 4 }}>
-            <Sparkles style={{ width: 12, height: 12, color: '#f59e0b' }} />
-            <span>{language === 'hi' ? 'त्वरित गाँव चुनें' : 'Quick Village Select'}</span>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {VILLAGE_PRESETS.map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => setVillage(v)}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 20,
-                  fontSize: '0.75rem',
-                  border: village === v ? '1.5px solid #2563eb' : '1px solid #e2e8f0',
-                  background: village === v ? '#eff6ff' : '#ffffff',
-                  color: village === v ? '#1d4ed8' : '#475569',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
-              {language === 'hi' ? 'किसान / ग्राहक का पूरा नाम *' : 'Farmer / Customer Name *'}
+            <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: 4 }}>
+              {customerType === 'Farmer'
+                ? (language === 'hi' ? 'किसान का पूरा नाम *' : 'Farmer Full Name *')
+                : (language === 'hi' ? 'ठेकेदार / कंपनी का नाम *' : 'Contractor / Company Name *')}
             </label>
             <input
               type="text"
-              placeholder={language === 'hi' ? 'किसान का पूरा नाम' : 'Farmer / Customer Full Name'}
+              placeholder={customerType === 'Farmer' ? 'e.g. Ramesh Patel' : 'e.g. Shree Infra Builders'}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+              style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.85rem', outline: 'none' }}
               required
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
-                <MapPin style={{ width: 12, height: 12, display: 'inline', marginRight: 4, verticalAlign: -1 }} />
-                {language === 'hi' ? 'गाँव / पंचायत *' : 'Village / Location *'}
+              <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: 4 }}>
+                <MapPin style={{ width: 12, height: 12, display: 'inline', marginRight: 4 }} />
+                {customerType === 'Farmer' ? 'Village / Tehsil *' : 'Site / Project Location *'}
               </label>
               <input
                 type="text"
-                placeholder={language === 'hi' ? 'गाँव या पंचायत' : 'Village / Location'}
+                placeholder={customerType === 'Farmer' ? 'Pipariya Kalan' : 'NH-45 Bypass Package-II'}
                 value={village}
                 onChange={(e) => setVillage(e.target.value)}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.85rem', outline: 'none' }}
                 required
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
-                <Phone style={{ width: 12, height: 12, display: 'inline', marginRight: 4, verticalAlign: -1 }} />
-                {language === 'hi' ? 'मोबाइल नंबर (व्हाट्सएप)' : 'Phone (WhatsApp)'}
+              <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: 4 }}>
+                <Phone style={{ width: 12, height: 12, display: 'inline', marginRight: 4 }} />
+                WhatsApp Mobile
               </label>
               <input
                 type="tel"
-                placeholder={language === 'hi' ? 'मोबाइल नंबर' : 'Phone Number'}
+                placeholder="9826144102"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.85rem', outline: 'none' }}
               />
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          {customerType === 'Contractor / Site' && (
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
-                <CreditCard style={{ width: 12, height: 12, display: 'inline', marginRight: 4, verticalAlign: -1 }} />
-                {language === 'hi' ? 'उधार सीमा (₹)' : 'Credit Limit (₹)'}
+              <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: 4 }}>
+                GSTIN / Site Work Order (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="23AABCS1429B1Z5"
+                value={gstin}
+                onChange={(e) => setGstin(e.target.value)}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.85rem', textTransform: 'uppercase', fontFamily: 'var(--font-mono)', outline: 'none' }}
+              />
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div>
+              <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: 4 }}>
+                <CreditCard style={{ width: 12, height: 12, display: 'inline', marginRight: 4 }} />
+                Credit Limit (₹)
               </label>
               <input
                 type="number"
                 step="5000"
                 value={creditLimit}
                 onChange={(e) => setCreditLimit(e.target.value)}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.85rem', outline: 'none' }}
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
-                {language === 'hi' ? 'पिछला बकाया (₹)' : 'Opening Balance (₹)'}
+              <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: 4 }}>
+                Opening Balance (₹)
               </label>
               <input
                 type="number"
                 step="500"
-                placeholder="0"
                 value={openingBalance}
                 onChange={(e) => setOpeningBalance(e.target.value)}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.85rem', outline: 'none' }}
               />
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
-                <Calendar style={{ width: 12, height: 12, display: 'inline', marginRight: 4, verticalAlign: -1 }} />
-                {language === 'hi' ? 'मंडी भुगतान का दिन' : 'Mandi Day'}
+              <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: 4 }}>
+                <Calendar style={{ width: 12, height: 12, display: 'inline', marginRight: 4 }} />
+                Settlement / Mandi Day
               </label>
               <select
                 value={mandiDay}
                 onChange={(e) => setMandiDay(e.target.value)}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.85rem' }}
               >
-                <option value="Monday">Monday (सोमवार)</option>
-                <option value="Tuesday">Tuesday (मंगलवार)</option>
-                <option value="Wednesday">Wednesday (बुधवार)</option>
-                <option value="Thursday">Thursday (गुरुवार)</option>
-                <option value="Friday">Friday (शुक्रवार)</option>
-                <option value="Saturday">Saturday (शनिवार)</option>
-                <option value="Sunday">Sunday (रविवार)</option>
+                <option value="Monday">Monday (Mandi / Weekly)</option>
+                <option value="Tuesday">Tuesday</option>
+                <option value="Wednesday">Wednesday</option>
+                <option value="Thursday">Thursday</option>
+                <option value="Friday">Friday (Site Bill Cycle)</option>
+                <option value="Saturday">Saturday</option>
+                <option value="Monthly 5th">Monthly Billing (5th)</option>
               </select>
             </div>
 
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
-                <ShieldCheck style={{ width: 12, height: 12, display: 'inline', marginRight: 4, verticalAlign: -1 }} />
-                {language === 'hi' ? 'साख स्कोर (%)' : 'Trust Score (%)'}
+              <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: 4 }}>
+                <ShieldCheck style={{ width: 12, height: 12, display: 'inline', marginRight: 4 }} />
+                Initial Trust Score (%)
               </label>
               <input
                 type="number"
@@ -271,18 +272,14 @@ export default function AddCustomerModal({ isOpen, onClose, onSaveCustomer }) {
                 max="100"
                 value={trustScore}
                 onChange={(e) => setTrustScore(e.target.value)}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: '#f8f9f7', border: '1px solid #cfd4ce', fontSize: '0.85rem' }}
               />
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="btn-full-action"
-            style={{ marginTop: 8 }}
-          >
-            <CheckCircle2 style={{ width: 18, height: 18 }} />
-            <span>{language === 'hi' ? 'खाता बनाएं व सहेजें' : 'Save & Register Customer'}</span>
+          <button type="submit" className="btn-primary-forest" style={{ width: '100%', padding: '12px', marginTop: 6 }}>
+            <CheckCircle2 style={{ width: 17, height: 17 }} />
+            <span>{language === 'hi' ? 'ग्राहक खाता सहेजें' : 'Save & Register Client Khata'}</span>
           </button>
         </form>
       </div>

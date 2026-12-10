@@ -1,31 +1,26 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  Database, 
-  CheckCircle2, 
-  HardDrive, 
-  RefreshCw, 
-  FileText, 
-  ShieldCheck, 
-  Users, 
-  Tractor, 
-  Fuel, 
+import {
+  X,
+  Database,
+  CheckCircle2,
+  HardDrive,
+  RefreshCw,
+  Users,
+  Truck,
+  Fuel,
   Layers,
-  CloudUpload,
-  Sparkles
+  CloudUpload
 } from 'lucide-react';
-import { useLanguage } from '../context/LanguageContext';
 import { fetchSqliteStats } from '../lib/dbService';
 
-export default function SqliteInfoModal({ 
-  isOpen, 
-  onClose, 
-  onOpenSupabaseConfig, 
-  onRefreshData 
+export default function SqliteInfoModal({
+  isOpen,
+  onClose,
+  onOpenSupabaseConfig,
+  onRefreshData
 }) {
-  const { language } = useLanguage();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [refreshNote, setRefreshNote] = useState('');
@@ -38,9 +33,7 @@ export default function SqliteInfoModal({
   };
 
   useEffect(() => {
-    if (isOpen) {
-      loadStats();
-    }
+    if (isOpen) loadStats();
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -48,195 +41,92 @@ export default function SqliteInfoModal({
   const handleManualRefresh = async () => {
     await loadStats();
     if (onRefreshData) onRefreshData();
-    setRefreshNote(language === 'hi' ? 'डेटाबेस सिंक्रनाइज़ हो गया!' : 'SQLite snapshot refreshed!');
+    setRefreshNote('SQLite snapshot synchronized!');
     setTimeout(() => setRefreshNote(''), 2000);
   };
 
   return (
     <div className="app-modal-overlay" onClick={onClose}>
-      <div 
-        className="app-modal-sheet" 
-        style={{ maxWidth: 520, maxHeight: '90vh', overflowY: 'auto' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
+      <div className="app-modal-sheet" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-sheet-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 12, background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Database style={{ width: 24, height: 24 }} />
+            <div style={{ width: 42, height: 42, borderRadius: 12, background: '#e8f2ef', color: '#0f3d33', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Database style={{ width: 22, height: 22 }} />
             </div>
             <div>
-              <div className="modal-sheet-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span>SQLite Database</span>
-                <span style={{ fontSize: '0.65rem', background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', padding: '2px 8px', borderRadius: 999, fontWeight: 700 }}>
-                  ACTIVE (WAL)
-                </span>
-              </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                Local file-based embedded SQL storage (`tractor_record.db`)
-              </div>
+              <div className="modal-sheet-title">Local SQLite Engine (WAL)</div>
+              <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Embedded offline-first persistence (`tractor_record.db`)</div>
             </div>
           </div>
-          <button onClick={onClose} className="sheet-close-btn">
-            <X style={{ width: 18, height: 18 }} />
-          </button>
+          <button onClick={onClose} className="sheet-close-btn"><X style={{ width: 18, height: 18 }} /></button>
         </div>
 
-        {/* Live Status Card */}
-        <div style={{
-          marginTop: 14,
-          padding: 14,
-          borderRadius: 14,
-          background: 'linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)',
-          border: '1px solid #bbf7d0',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <CheckCircle2 style={{ width: 22, height: 22, color: '#16a34a' }} />
+        <div style={{ padding: 12, borderRadius: 12, background: '#ecfdf5', border: '1px solid #a7f3d0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <CheckCircle2 style={{ width: 20, height: 20, color: '#059669' }} />
             <div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#14532d' }}>
-                Persistent Local SQLite Engine Active
-              </div>
-              <div style={{ fontSize: '0.72rem', color: '#15803d' }}>
-                Write-Ahead Logging (WAL) enabled for rapid concurrent transactions
-              </div>
+              <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#065f46' }}>WAL Mode Active</div>
+              <div style={{ fontSize: '0.7rem', color: '#047857' }}>Zero-latency atomic transactions</div>
             </div>
           </div>
-
-          <button
-            onClick={handleManualRefresh}
-            disabled={loading}
-            style={{
-              padding: '6px 12px',
-              borderRadius: 8,
-              background: '#ffffff',
-              border: '1px solid #86efac',
-              color: '#15803d',
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4
-            }}
-          >
-            <RefreshCw style={{ width: 12, height: 12, animation: loading ? 'spin 1s linear infinite' : 'none' }} />
-            <span>Sync</span>
+          <button type="button" onClick={handleManualRefresh} disabled={loading} className="btn-outline-clean" style={{ padding: '5px 10px', fontSize: '0.72rem' }}>
+            <RefreshCw style={{ width: 12, height: 12 }} /> Sync
           </button>
         </div>
 
         {refreshNote && (
-          <div style={{ marginTop: 8, padding: '6px 12px', borderRadius: 8, background: '#dcfce7', color: '#15803d', fontSize: '0.75rem', fontWeight: 600, textAlign: 'center' }}>
-            ✓ {refreshNote}
+          <div style={{ marginBottom: 10, padding: 6, borderRadius: 8, background: '#dcfce7', color: '#15803d', fontSize: '0.74rem', fontWeight: 700, textAlign: 'center' }}>
+            {refreshNote}
           </div>
         )}
 
-        {/* Database Metrics Grid */}
-        <div style={{ marginTop: 16 }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 8, letterSpacing: '0.05em' }}>
-            Live Table Statistics
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
+          <div style={{ padding: 10, borderRadius: 10, background: '#f8f9f7', border: '1px solid #e4e6e2', textAlign: 'center' }}>
+            <Users style={{ width: 16, height: 16, color: '#0f3d33', margin: '0 auto 3px' }} />
+            <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{stats ? stats.customersCount : '...'}</div>
+            <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Clients</div>
           </div>
-          
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-            <div style={{ padding: 12, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0', textAlign: 'center' }}>
-              <Users style={{ width: 18, height: 18, color: '#2563eb', margin: '0 auto 4px' }} />
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
-                {stats ? stats.customersCount : '...'}
-              </div>
-              <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 600 }}>Farmer Accounts</div>
-            </div>
-
-            <div style={{ padding: 12, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0', textAlign: 'center' }}>
-              <Tractor style={{ width: 18, height: 18, color: '#059669', margin: '0 auto 4px' }} />
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
-                {stats ? stats.machinesCount : '...'}
-              </div>
-              <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 600 }}>Fleet Machines</div>
-            </div>
-
-            <div style={{ padding: 12, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0', textAlign: 'center' }}>
-              <Layers style={{ width: 18, height: 18, color: '#d97706', margin: '0 auto 4px' }} />
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
-                {stats ? stats.jobsCount : '...'}
-              </div>
-              <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 600 }}>Field Jobs</div>
-            </div>
+          <div style={{ padding: 10, borderRadius: 10, background: '#f8f9f7', border: '1px solid #e4e6e2', textAlign: 'center' }}>
+            <Truck style={{ width: 16, height: 16, color: '#ea580c', margin: '0 auto 3px' }} />
+            <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{stats ? stats.machinesCount : '...'}</div>
+            <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Equipment</div>
           </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
-            <div style={{ padding: 10, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Fuel style={{ width: 18, height: 18, color: '#dc2626' }} />
-              <div>
-                <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>
-                  {stats ? stats.dieselCount : '...'} Slips
-                </div>
-                <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Diesel Logs</div>
-              </div>
-            </div>
-
-            <div style={{ padding: 10, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <HardDrive style={{ width: 18, height: 18, color: '#7c3aed' }} />
-              <div>
-                <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>
-                  {stats ? `${stats.fileSizeKb} KB` : '...'}
-                </div>
-                <div style={{ fontSize: '0.68rem', color: '#64748b' }}>tractor_record.db</div>
-              </div>
-            </div>
+          <div style={{ padding: 10, borderRadius: 10, background: '#f8f9f7', border: '1px solid #e4e6e2', textAlign: 'center' }}>
+            <Layers style={{ width: 16, height: 16, color: '#059669', margin: '0 auto 3px' }} />
+            <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{stats ? stats.jobsCount : '...'}</div>
+            <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Operations</div>
+          </div>
+          <div style={{ padding: 10, borderRadius: 10, background: '#f8f9f7', border: '1px solid #e4e6e2', textAlign: 'center' }}>
+            <Fuel style={{ width: 16, height: 16, color: '#d97706', margin: '0 auto 3px' }} />
+            <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{stats ? stats.dieselCount : '...'}</div>
+            <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Diesel Logs</div>
+          </div>
+          <div style={{ padding: 10, borderRadius: 10, background: '#f8f9f7', border: '1px solid #e4e6e2', textAlign: 'center' }}>
+            <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{stats ? stats.bookingsCount : '...'}</div>
+            <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Bookings</div>
+          </div>
+          <div style={{ padding: 10, borderRadius: 10, background: '#f8f9f7', border: '1px solid #e4e6e2', textAlign: 'center' }}>
+            <HardDrive style={{ width: 16, height: 16, color: '#14171a', margin: '0 auto 3px' }} />
+            <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{stats ? `${stats.fileSizeKb} KB` : '...'}</div>
+            <div style={{ fontSize: '0.68rem', color: '#64748b' }}>DB Size</div>
           </div>
         </div>
 
-        {/* Database File Details */}
-        <div style={{ marginTop: 16, padding: 12, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.75rem' }}>
-          <div style={{ fontWeight: 700, color: '#334155', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
-            <FileText style={{ width: 14, height: 14, color: '#64748b' }} />
-            <span>Storage Path & Schema</span>
-          </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: '#475569', wordBreak: 'break-all', background: '#ffffff', padding: '6px 8px', borderRadius: 6, border: '1px solid #cbd5e1' }}>
-            {stats?.path || 'project-root/tractor_record.db'}
-          </div>
-          <div style={{ color: '#64748b', fontSize: '0.72rem', marginTop: 6 }}>
-            Engine: <strong>better-sqlite3</strong> • WAL Mode: <strong>Enabled</strong> • Auto-seeding on fresh start
-          </div>
+        <div style={{ padding: 10, borderRadius: 10, background: '#f8f9f7', border: '1px solid #e4e6e2', fontSize: '0.72rem', fontFamily: 'var(--font-mono)', wordBreak: 'break-all', marginBottom: 14 }}>
+          {stats?.path || 'tractor_record.db'}
         </div>
 
-        {/* Cloud Sync Option */}
-        <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#1e293b' }}>
-              Supabase Cloud Sync
-            </div>
-            <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
-              Optionally sync local SQLite data with Supabase PostgreSQL cloud
-            </div>
-          </div>
-          
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.76rem', color: '#64748b' }}>Optional PostgreSQL Cloud Sync</span>
           <button
-            onClick={() => {
-              onClose();
-              if (onOpenSupabaseConfig) onOpenSupabaseConfig();
-            }}
-            style={{
-              padding: '6px 12px',
-              borderRadius: 8,
-              background: '#eff6ff',
-              border: '1px solid #bfdbfe',
-              color: '#2563eb',
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4
-            }}
+            type="button"
+            onClick={() => { onClose(); if (onOpenSupabaseConfig) onOpenSupabaseConfig(); }}
+            className="btn-primary-forest"
+            style={{ padding: '7px 12px', fontSize: '0.75rem' }}
           >
-            <CloudUpload style={{ width: 13, height: 13 }} />
-            <span>Configure Cloud</span>
+            <CloudUpload style={{ width: 14, height: 14 }} /> Configure Supabase
           </button>
         </div>
-
       </div>
     </div>
   );

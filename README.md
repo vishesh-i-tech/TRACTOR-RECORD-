@@ -1,85 +1,98 @@
-# 🚜 Tractor Record (Rural Fleet & Khata Management)
+# FleetKhata — Tractor & Heavy Infra Fleet, Dispatch & Khata OS
 
-[![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19-blue?logo=react)](https://react.js.org/)
-[![Supabase](https://img.shields.io/badge/Supabase-Database%20%26%20Auth-3ECF8E?logo=supabase)](https://supabase.com/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Language](https://img.shields.io/badge/Language-English%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A4%8 need-orange)](#-vernacular--multilingual-support)
+[![Next.js](https://img.shields.io/badge/Next.js-15-14171a?logo=next.js)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19-0f3d33?logo=react)](https://react.dev/)
+[![SQLite](https://img.shields.io/badge/SQLite-WAL%20Offline%20Engine-ea580c?logo=sqlite)](https://www.sqlite.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-Optional%20Cloud%20Sync-3ECF8E?logo=supabase)](https://supabase.com/)
+[![Bilingual](https://img.shields.io/badge/Language-English%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80-ea580c)](#-bilingual--role-based-access)
 
-A modern, vernacular, voice-enabled fleet management and digital khata (ledger) accounting web application tailored specifically for rural machinery owners renting out tractors, JCBs, combine harvesters, and heavy agricultural equipment.
-
----
-
-## 📌 Problem & Vision
-
-In rural India and small farming hubs, machinery rental businesses face critical operational challenges:
-* **Complex Multi-Implement Billing:** Implements (cultivator, rotavator, super-seeder, laser land leveler, trolley) are billed under different metrics (per hour, per acre, per bigha, or per trip).
-* **Driver Accountability:** Owners rarely operate machines themselves. Without automated tracking, meter readings, start/stop hours, and daily driver allowances (bhatta) are prone to disputes.
-* **Diesel Theft & Leakage:** Unmonitored fuel consumption directly erodes operating profit margins.
-* **Extended Credit Cycles:** Farmers customarily pay post-harvest. Manual paper registers lead to forgotten balances, billing disputes, and unreconciled advances.
-
-**Tractor Record** transforms paper registers into a smart, role-gated digital platform that works seamlessly online with **Supabase Cloud DB** as well as offline in low-connectivity rural belts.
+A bilingual (**English & हिंदी**), offline-first fleet operations, dispatch scheduling, fuel audit, and digital khata platform built for **construction contractors, earthmoving fleet owners, and rural custom hiring centers (CHCs)** operating **Tractors, JCB Backhoe Loaders, Excavators (Poclain), Tippers / Dump Trucks, Road Rollers, Graders, Cranes, Harvesters, and Heavy Attachments**.
 
 ---
 
-## ✨ Key Features
+## Live Application Screenshots
 
-### 🔐 1. Mandatory Authentication Gate
-* **Entry Gate:** Users must sign in or register before entering the application dashboard.
-* **Sign In & Sign Up:** Email and password authentication powered by Supabase Auth with local session management.
-* **1-Click Demo Profiles:** Instant testing without typing credentials:
-  * 👑 **Surinder Thakur** (Farm & Fleet Owner)
-  * 📋 **Radhe Shyam** (Accountant / Munshi)
-  * 🚜 **Sukhwinder Singh** (Machine Driver / Operator)
+### 1. Industrial Entry Portal & Equipment Showcase
+Role-gated authentication paired with a live catalog showcase of supported heavy construction and agricultural machinery.
 
-### 👥 2. Role-Based Access & Settings Switcher
-* **Clean Navbar:** Top navigation bar is kept clutter-free with user avatar, database live status, language toggle, and dedicated **Settings (⚙️)** button.
-* **Settings Modal:** Switch roles on the fly directly inside Settings:
-  * **Owner Mode:** Full financial ledgers, farmer khata, diesel audit, and bank P&L.
-  * **Accountant (Munshi) Mode:** Daily field job entries, fuel slips, and billing receipts.
-  * **Driver Mode:** Streamlined, anti-tamper interface focused solely on meter readings, machine selection, and job submission (financial figures hidden).
+![Auth Showcase](docs/screenshots/01-auth-showcase.png)
 
-### 📒 3. Farmer Khata & Outstanding Receivables
-* **Customer Ledgers:** Instant calculations of hours worked, payments received, and outstanding credit balances.
-* **Farmer Trust Score:** Dynamic 1–100 credit risk scores with badges (*Gold*, *Standard*, *High Risk*) to prevent unrecoverable debts.
-* **WhatsApp Receipts:** Generate branded digital invoices with embedded UPI QR payment codes to share directly via WhatsApp.
+### 2. Financial & Fleet Insights Dashboard
+Real-time receivables, billed revenue, operating expenses (diesel, spares, operator bhatta), expenditure donut ring, equipment revenue distribution, and verified dispatch logs.
 
-### 🚜 4. Machinery Health & Management
-* **Fleet Monitoring:** Track tractors, JCBs, and harvesters with live status (*Active*, *Idle*, *In Service*).
-* **+ Add Machine Modal:** Register new tractors and implements with registration number, brand, model, hourly rate, and initial meter reading with Supabase cloud persistence.
-* **Document Vault:** Proactive reminders for registration certificate (RC), insurance, and fitness certificate expiries.
+![Dashboard Overview](docs/screenshots/02-dashboard-overview.png)
 
-### ⛽ 5. Diesel Audit & Fuel Slip Logger
-* **Fuel Consumption Tracking:** Log diesel pump slips with pump meter photo proofs, quantity (litres), and cost.
-* **Anomaly Detection:** Flags suspicious discrepancies between engine hour increases and fuel consumption rates.
+### 3. Fleet Catalog, Document Vault & Spares Ledger
+Category-filtered machine catalog (`Tractor`, `JCB / Backhoe`, `Excavator`, `Dump Truck / Tipper`, `Roller & Grader`, `Crane & Loader`, `Harvester`, `Mixers & Dozers`) with Hour/KM meters, fuel tank gauges, automatic RC/Insurance/PUC/Fitness expiry alerts, and spare-parts logging.
 
-### 🎙️ 6. Voice AI & Vernacular Bilingual Support
-* **Bilingual Toggle:** Full localization in **English** and **Hindi (हिंदी)**. Text adapts dynamically without page reload.
-* **Voice Assistant:** Record field operations and query account summaries using natural voice queries.
+![Fleet Catalog and Spares](docs/screenshots/03-fleet-catalog.png)
 
-### 🏦 7. Bank P&L & Financial Reports
-* Comprehensive breakdown of revenue, diesel expenditure, driver salaries, and net profit.
-* Pre-formatted reports designed for submission to banks for agricultural machinery loan applications.
+### 4. Dispatch & Booking Calendar (Double-Booking Guard)
+Schedule upcoming equipment shifts with automatic double-booking conflict alerts, weather advisories, 1-click WhatsApp confirmations, and direct booking-to-job conversion.
 
----
+![Dispatch Booking Schedule](docs/screenshots/04-booking-schedule.png)
 
-## 🛠️ Tech Stack
+### 5. Client / Contractor Khata & Scannable UPI QR Invoices
+Supports both **Farmers** (village, mandi day, grain/fodder barter offsets) and **Infra Contractors / Sites** (GSTIN, site chainage, challan numbers, partial payments, credit limit alerts) with instant WhatsApp bills featuring a real scannable UPI QR code.
 
-* **Frontend Framework:** [Next.js 14](https://nextjs.org/) (App Router)
-* **UI Library:** [React 18](https://react.dev/)
-* **Icons:** [Lucide React](https://lucide.dev/)
-* **Styling:** Vanilla CSS with custom modern design system (responsive mobile-frame & expanded desktop mode)
-* **Backend & Database:** [Supabase](https://supabase.com/) (PostgreSQL, Supabase Auth, Row Level Security)
-* **State & Localization:** Custom React Contexts (`AuthContext`, `LanguageContext`)
+![WhatsApp Digital Invoice with UPI QR](docs/screenshots/05-whatsapp-qr-invoice.png)
+
+### 6. Bank P&L & Equipment ROI Statement
+Print-ready and CSV-exportable profit & loss statement detailing gross revenue, collected cash, pending credit, diesel costs, operator bhatta, maintenance expenses, and per-machine net margins.
+
+![Bank P&L and Machinery ROI Statement](docs/screenshots/06-bank-pnl-report.png)
+
+### 7. Operators, Attendance & Daily Bhatta Ledger
+Manage JCB, Excavator, Tipper, and Tractor operators with license tracking, 1-click daily attendance & bhatta credits, overtime calculations, cash advances, and net payout tracking.
+
+![Operators Attendance and Bhatta Ledger](docs/screenshots/07-operators-bhatta.png)
+
+### 8. Anti-Tamper Operator Shift Mode
+Dedicated high-contrast operator console with company rates and financial totals completely hidden—capturing Start/Stop meter readings, meter photo proofs, and live GPS coordinates.
+
+![Anti-Tamper Operator Mode](docs/screenshots/08-operator-mode.png)
 
 ---
 
-## 🚀 Getting Started & Local Setup
+## Key Capabilities
+
+### Heavy Construction & Agricultural Equipment Coverage
+- **8 Equipment Classes:** Tractors, Backhoe Loaders (JCB), Excavators (Poclain), Dump Trucks / Tippers, Road Rollers & Graders, Cranes & Loaders, Combine Harvesters, and Concrete Mixers / Bulldozers.
+- **Category-Aware Implements:** Automatically filters attachments per equipment type—Rotavators, Super Seeders, Laser Land Levelers, Hydraulic Rock Breakers, GP/Trenching Buckets, Earth Augers, Murrum/Sand/Aggregate Tipping, Vibratory Drums, and Telescopic Crane Hooks.
+- **9 Billing Metrics:** `Per Hour`, `Per Acre`, `Per Bigha`, `Per Trip`, `Per Cu.M / Brass`, `Per Ton`, `Per KM`, `Per Shift (8hr)`, and `Flat Rate` with customizable rate cards.
+
+### Anti-Theft Diesel Audit & Spares Maintenance
+- **Real Burn-Rate Anomaly Detection:** Compares fuel filled against actual meter delta (`L/hr` for heavy machinery and `km/L` for tippers/trucks) and tank capacity to flag potential siphon theft, leakage, or meter tampering.
+- **Maintenance & Compliance Vault:** Tracks spare-parts and workshop bills (`maintenance_logs`), resets service countdowns on full servicing, and highlights expiring `Insurance`, `RC`, `PUC`, and `Fitness/Permit` dates.
+
+### Role-Based Access & Bilingual Support
+| Role | Access Level | Primary Workflows |
+| :--- | :--- | :--- |
+| **Owner / Admin** | Full Access | Financial P&L, bank reports, client khata, fleet ROI, diesel audit, bookings, operator bhatta, settings |
+| **Accountant (Munshi)** | Operations & Billing | Recording site/field jobs, fuel slips, bookings, customer payments, WhatsApp QR invoices |
+| **Machine Operator (Driver)** | Shift Meter Only | Anti-tamper Start/Stop meter readings, photo proof upload, live GPS lock (financials hidden) |
+
+- **Instant Language Toggle:** Switch seamlessly between **English (`EN`)** and **Hindi (`हिंदी`)** across authentication and workspace navigation.
+- **Live Voice & Slip Scanner:** Query live receivables, fuel theft alerts, service due dates, and bookings via microphone (`SpeechRecognition`) or text, plus upload handwritten logbook/challan slips to prefill job entries.
+
+---
+
+## Tech Stack
+
+- **Framework:** [Next.js 15](https://nextjs.org/) (App Router) & [React 19](https://react.dev/)
+- **Local Persistence:** [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) in crash-safe **WAL Mode** (`tractor_record.db`) with salted `scrypt` password hashing and parameterized queries
+- **Optional Cloud Sync:** [Supabase](https://supabase.com/) (PostgreSQL + Auth + Row Level Security)
+- **QR & Icons:** `qrcode` for genuine scannable UPI QR invoices, `lucide-react` for industrial iconography
+- **Mobile Shell (Optional):** [Capacitor Android](https://capacitorjs.com/)
+
+---
+
+## Installation & Local Setup
 
 ### Prerequisites
-* **Node.js** (v18.17.0 or higher recommended)
-* **npm** or **yarn**
-* **Git**
+- **Node.js** `v18.17.0` or higher (verified on `v25.1.0`)
+- **npm** `v9+`
+- **Git**
 
 ### 1. Clone the Repository
 ```bash
@@ -91,101 +104,114 @@ cd TRACTOR-RECORD-
 ```bash
 npm install
 ```
+> Note: `better-sqlite3` uses native bindings. If installing on a fresh Windows/Linux machine without prebuilt binaries, ensure standard build tools (or Node LTS) are available.
 
-### 3. Setup Environment Variables
-Copy the example environment file:
+### 3. Configure Environment Variables (Optional)
+The app runs **100% offline out-of-the-box** using the built-in SQLite WAL engine (`tractor_record.db`). To optionally enable Supabase cloud sync:
 ```bash
 cp .env.example .env.local
 ```
-
-Edit `.env.local` with your Supabase credentials (optional for demo/mock mode, required for live cloud sync):
+Update `.env.local` with your Supabase Project URL and Anon Key:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
 ```
 
-> **Note:** The application includes a built-in mock dataset and an in-app Supabase configuration modal. You can run the app immediately in local demo mode without setting up Supabase right away!
+### 4. Run the Application
 
-### 4. Run the Development Server
+**Development Mode:**
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
----
-
-## 🗄️ Supabase Database Setup (Optional)
-
-If you wish to connect to a live Supabase backend:
-
-1. Create a new project at [supabase.com](https://supabase.com).
-2. Go to **SQL Editor** in your Supabase dashboard.
-3. Copy and run the SQL script located in [`supabase_schema.sql`](./supabase_schema.sql).
-4. Copy your project **URL** and **Anon Key** from Project Settings > API and paste them in `.env.local` or directly through the in-app Supabase modal (`Live Supabase DB` pill in the header).
-
----
-
-## 📁 Project Structure
-
+**Production Build & Start:**
+```bash
+npm run build
+npm run start
 ```
-TRACTOR-RECORD-/
+Open **[http://localhost:3000](http://localhost:3000)** in your browser.
+
+- On the login portal, you can **Sign Up** with any mobile number or email, or use **Instant 1-Click Role Access** (`Owner`, `Munshi`, `Operator`).
+- On an empty database, click **`Load Sample Fleet & Khata`** on the dashboard banner (or inside **Settings & Roles**) to load sample Tractors, JCBs, Excavators, Tippers, Contractors, Farmers, Bookings, and Fuel Logs—or start registering your own fleet right away.
+
+---
+
+## Running Verification & Security Audit Tests
+
+Run the automated database, security, and domain arithmetic test suite (`22` assertions covering SQLite WAL mode, all 10 tables, salted `scrypt` password hashing, SQL injection resistance, contractor khata, maintenance counter reset, bookings, and operator bhatta):
+
+```bash
+node scripts/security-audit-test.js
+```
+
+---
+
+## Optional: Supabase Cloud Setup
+
+1. Create a project on [supabase.com](https://supabase.com).
+2. Open **SQL Editor** in your Supabase Dashboard and execute [`supabase_schema.sql`](./supabase_schema.sql).
+3. Enter your Project URL and Anon Key in `.env.local` or via **Settings & Roles → Configure Cloud** inside the app.
+
+---
+
+## Project Structure
+
+```text
+TRACTOR-RECORD/
 ├── src/
 │   ├── app/
-│   │   ├── globals.css         # Global design tokens, theme styles, animations
-│   │   ├── layout.jsx          # Root layout with Language & Auth providers
-│   │   └── page.jsx            # Main dashboard controller with view gating
+│   │   ├── api/db/route.js           # Unified SQLite REST API controller
+│   │   ├── globals.css               # Industrial & financial design tokens + print styles
+│   │   ├── layout.jsx                # Root layout with Auth & Language providers
+│   │   └── page.jsx                  # Main workspace shell & dashboard views
 │   ├── components/
-│   │   ├── AddDieselModal.jsx      # Modal for logging fuel slips
-│   │   ├── AddJobModal.jsx         # Modal for recording fieldwork & rates
-│   │   ├── AddMachineModal.jsx     # Modal for adding machinery to fleet
-│   │   ├── AuthModal.jsx           # Settings & Role Switcher modal
-│   │   ├── AuthView.jsx            # Mandatory initial authentication gate
-│   │   ├── BankReportModal.jsx     # Financial P&L and bank export modal
-│   │   ├── CustomerKhataModal.jsx  # Farmer credit ledger details
-│   │   ├── DriverModeView.jsx      # Specialized driver console
-│   │   ├── FleetHealthView.jsx     # Fleet management & machine cards
-│   │   ├── Navbar.jsx              # Header with profile, settings, logout
-│   │   ├── SupabaseConfigModal.jsx # In-app Supabase connection manager
-│   │   ├── VoiceAssistantModal.jsx # Voice AI recording modal
-│   │   └── WhatsAppInvoiceModal.jsx# WhatsApp invoice & QR payment modal
+│   │   ├── AddCustomerModal.jsx      # Farmer & Contractor/Site registration (with GSTIN)
+│   │   ├── AddDieselModal.jsx        # Fuel slip logger & L/hr / km/L siphon audit
+│   │   ├── AddJobModal.jsx           # Multi-unit job entry, rate card & credit guard
+│   │   ├── AddMachineModal.jsx       # 8-category equipment registration & doc expiries
+│   │   ├── AddMaintenanceModal.jsx   # Spares, repair bills & service counter reset
+│   │   ├── AuthModal.jsx             # Role switcher, business UPI profile & demo loader
+│   │   ├── AuthView.jsx              # Industrial hero, catalog showcase & auth gate
+│   │   ├── BankReportModal.jsx       # Bank P&L, machine ROI & CSV/PDF export
+│   │   ├── BookingsView.jsx          # Dispatch calendar & double-booking detector
+│   │   ├── CustomerKhataModal.jsx    # Client ledger, credit bar & payment/barter entry
+│   │   ├── DriverModeView.jsx        # Anti-tamper operator shift & GPS meter logger
+│   │   ├── FleetHealthView.jsx       # Catalog cards, doc vault & spares ledger
+│   │   ├── Navbar.jsx                # Top utility bar, search, EN/HI & voice trigger
+│   │   ├── OperatorsView.jsx         # Operator roster, daily bhatta, OT & advances
+│   │   ├── Sidebar.jsx               # Desktop navigation sidebar & mobile drawer
+│   │   ├── SqliteInfoModal.jsx       # Live SQLite WAL table inspector
+│   │   ├── SupabaseConfigModal.jsx   # In-app Supabase cloud connector
+│   │   ├── VoiceAssistantModal.jsx   # Live DB voice query assistant & slip scanner
+│   │   └── WhatsAppInvoiceModal.jsx  # Branded invoice & scannable UPI QR generator
 │   ├── context/
-│   │   ├── AuthContext.jsx         # Authentication, demo roles & Supabase auth
-│   │   └── LanguageContext.jsx     # Multilingual English/Hindi localization
+│   │   ├── AuthContext.jsx           # Local SQLite + Supabase hybrid auth state
+│   │   └── LanguageContext.jsx       # Bilingual EN/HI context
 │   ├── data/
-│   │   └── mockData.js             # Initial machines, drivers, khata & dictionary
+│   │   ├── catalog.js                # 8 machine classes, implements, 9 billing units & demo seed
+│   │   └── translations.js           # English & Hindi localization dictionary
 │   └── lib/
-│       ├── dbService.js            # Supabase CRUD operations & fallback handlers
-│       └── supabaseClient.js       # Supabase JS client initializer
-├── public/                         # Static assets
-├── supabase_schema.sql             # SQL schema for PostgreSQL tables
-├── rural_machinery_app_problem_and_solution.pdf # Comprehensive product spec document
-├── .env.example                    # Environment variable template
-├── .gitignore                      # Git ignore configuration
-├── next.config.js                  # Next.js configuration
-├── package.json                    # Project dependencies & scripts
-└── README.md                       # Project documentation
+│       ├── dbService.js              # Client API wrappers for SQLite & Supabase
+│       ├── sqliteDb.js               # better-sqlite3 WAL schema & atomic transactions
+│       └── supabaseClient.js         # Supabase JS client initializer & health guard
+├── docs/
+│   └── screenshots/                  # Verified live application screenshots
+├── public/
+│   ├── images/fleet/                 # High-res studio equipment & site visuals
+│   ├── icon-192.png                  # PWA app icon (192x192)
+│   ├── icon-512.png                  # PWA app icon (512x512)
+│   └── manifest.json                 # Web app manifest
+├── scripts/
+│   └── security-audit-test.js        # Database, security & domain audit suite
+├── android/                          # Capacitor Android wrapper
+├── supabase_schema.sql               # PostgreSQL schema for optional cloud sync
+├── next.config.js                    # Next.js configuration
+├── package.json                      # Dependencies and npm scripts
+└── README.md                         # Project documentation & setup guide
 ```
 
 ---
 
-## 📱 Role-Based Views
-
-| Role | Access Level | Primary Use Case |
-| :--- | :--- | :--- |
-| 👑 **Farm Owner** | Full Access | Financial khata, receivables, fleet health, diesel audit, banking reports. |
-| 📋 **Accountant (Munshi)** | Operational & Billing | Recording field jobs, diesel slips, customer khata, WhatsApp invoices. |
-| 🚜 **Driver (Operator)** | Field Operations Only | Start/stop meter readings, machine hours, photo logs (financials hidden). |
-
----
-
-## 🤝 Contributing
-
-Contributions, issues, and feature suggestions are welcome!
-Feel free to open an issue or submit a pull request.
-
----
-
-## 📄 License
+## License
 
 This project is open-source and available under the [MIT License](LICENSE).

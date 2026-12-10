@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { TRANSLATIONS } from '../data/mockData';
+import { TRANSLATIONS } from '../data/translations';
 
 const LanguageContext = createContext(null);
 

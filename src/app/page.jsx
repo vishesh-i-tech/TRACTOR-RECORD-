@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Sidebar from '../components/Sidebar';
 import Navbar from '../components/Navbar';
 import AuthView from '../components/AuthView';
 import VoiceAssistantModal from '../components/VoiceAssistantModal';
@@ -11,19 +12,22 @@ import AddJobModal from '../components/AddJobModal';
 import AddDieselModal from '../components/AddDieselModal';
 import AddMachineModal from '../components/AddMachineModal';
 import AddCustomerModal from '../components/AddCustomerModal';
+import AddMaintenanceModal from '../components/AddMaintenanceModal';
 import FleetHealthView from '../components/FleetHealthView';
+import BookingsView from '../components/BookingsView';
+import OperatorsView from '../components/OperatorsView';
 import BankReportModal from '../components/BankReportModal';
 import AuthModal from '../components/AuthModal';
 import SupabaseConfigModal from '../components/SupabaseConfigModal';
 import SqliteInfoModal from '../components/SqliteInfoModal';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { 
-  fetchSupabaseCustomers, 
-  fetchSupabaseMachines, 
-  fetchSupabaseJobs, 
-  fetchSupabaseDieselLogs, 
-  insertSupabaseJob, 
+import {
+  fetchSupabaseCustomers,
+  fetchSupabaseMachines,
+  fetchSupabaseJobs,
+  fetchSupabaseDieselLogs,
+  insertSupabaseJob,
   insertSupabaseDiesel,
   insertSupabaseMachine,
   insertSupabaseCustomer,
@@ -31,63 +35,66 @@ import {
   insertSqliteJob,
   insertSqliteDiesel,
   insertSqliteMachine,
+  updateSqliteMachineStatus,
   insertSqliteCustomer,
   insertSqliteDriver,
-  addSqlitePayment
+  executeSqliteDriverAction,
+  insertSqliteMaintenance,
+  insertSqliteBooking,
+  updateSqliteBookingStatus,
+  addSqlitePayment,
+  saveSqliteBusinessProfile,
+  loadSqliteDemoDataset
 } from '../lib/dbService';
-
-import { 
-  TRANSLATIONS, 
-  INITIAL_MACHINES, 
-  INITIAL_CUSTOMERS, 
-  INITIAL_DRIVERS, 
-  INITIAL_JOBS, 
-  INITIAL_DIESEL_LOGS 
-} from '../data/mockData';
-
-import { 
-  Tractor, 
-  Fuel, 
-  Users, 
+import { getUnitSuffix } from '../data/catalog';
+import {
+  Truck,
+  Fuel,
+  Users,
   UserPlus,
-  Clock, 
-  Search, 
-  Plus, 
-  Share2, 
-  Mic, 
-  Landmark, 
-  ArrowUpRight, 
-  ArrowDownRight, 
-  ChevronRight,
-  Home as HomeIcon,
-  Layers,
-  BarChart3,
+  Clock,
+  Plus,
+  Share2,
+  Landmark,
+  ArrowUpRight,
+  ArrowDownRight,
   CheckCircle2,
   AlertTriangle,
-  Calendar,
-  Sparkles
+  Wrench,
+  CalendarClock,
+  LayoutDashboard,
+  Sparkles,
+  Building2
 } from 'lucide-react';
 
 export default function Home() {
   const { user, isSupabaseLive } = useAuth();
   const { language, t } = useLanguage();
-  const [currentRole, setRole] = useState('owner'); // 'owner' | 'munshi' | 'driver'
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'khata' | 'jobs' | 'diesel' | 'fleet'
-  const [isExpandedView, setIsExpandedView] = useState(false);
+  const [currentRole, setRole] = useState('owner');
+  const [activeTab, setActiveTab] = useState('overview');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  const [machines, setMachines] = useState(INITIAL_MACHINES);
-  const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
-  const [drivers, setDrivers] = useState(INITIAL_DRIVERS);
-  const [jobs, setJobs] = useState(INITIAL_JOBS);
-  const [dieselLogs, setDieselLogs] = useState(INITIAL_DIESEL_LOGS);
+  const [machines, setMachines] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [drivers, setDrivers] = useState([]);
+  const [driverLogs, setDriverLogs] = useState([]);
+  const [jobs, setJobs] = useState([]);
+  const [dieselLogs, setDieselLogs] = useState([]);
+  const [maintenanceLogs, setMaintenanceLogs] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [businessProfile, setBusinessProfile] = useState({ name: 'FleetKhata Agri & Infra', upiId: 'fleetkhata@upi' });
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [khataFilter, setKhataFilter] = useState('All');
 
   const [isVoiceOpen, setIsVoiceOpen] = useState(false);
   const [isAddJobOpen, setIsAddJobOpen] = useState(false);
+  const [jobPrefill, setJobPrefill] = useState(null);
   const [isAddDieselOpen, setIsAddDieselOpen] = useState(false);
   const [isAddMachineOpen, setIsAddMachineOpen] = useState(false);
   const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
+  const [isAddMaintOpen, setIsAddMaintOpen] = useState(false);
+  const [maintMachineId, setMaintMachineId] = useState('');
   const [isBankReportOpen, setIsBankReportOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isSupabaseConfigOpen, setIsSupabaseConfigOpen] = useState(false);
@@ -97,17 +104,23 @@ export default function Home() {
   const [selectedCustomerForBill, setSelectedCustomerForBill] = useState(null);
   const [selectedJobForBill, setSelectedJobForBill] = useState(null);
 
-  // Load data from SQLite database on mount
+  const applySnapshot = (snap) => {
+    if (!snap || !snap.success) return;
+    if (snap.customers !== undefined) setCustomers(snap.customers);
+    if (snap.machines !== undefined) setMachines(snap.machines);
+    if (snap.jobs !== undefined) setJobs(snap.jobs);
+    if (snap.dieselLogs !== undefined) setDieselLogs(snap.dieselLogs);
+    if (snap.drivers !== undefined) setDrivers(snap.drivers);
+    if (snap.driverLogs !== undefined) setDriverLogs(snap.driverLogs);
+    if (snap.maintenanceLogs !== undefined) setMaintenanceLogs(snap.maintenanceLogs);
+    if (snap.bookings !== undefined) setBookings(snap.bookings);
+    if (snap.businessProfile) setBusinessProfile(snap.businessProfile);
+  };
+
   const refreshFromSqlite = async () => {
     try {
       const snap = await fetchSqliteSnapshot();
-      if (snap && snap.success) {
-        if (snap.customers !== undefined) setCustomers(snap.customers);
-        if (snap.machines !== undefined) setMachines(snap.machines);
-        if (snap.jobs !== undefined) setJobs(snap.jobs);
-        if (snap.dieselLogs !== undefined) setDieselLogs(snap.dieselLogs);
-        if (snap.drivers !== undefined) setDrivers(snap.drivers);
-      }
+      applySnapshot(snap);
     } catch (err) {
       console.warn('SQLite load error:', err);
     }
@@ -117,26 +130,25 @@ export default function Home() {
     refreshFromSqlite();
   }, []);
 
-  // Sync data with Supabase if live connection is active
   useEffect(() => {
     let isMounted = true;
     const loadSupabaseData = async () => {
       if (isSupabaseLive) {
         try {
           const [remoteCust, remoteMach, remoteJobs, remoteDiesel] = await Promise.all([
-            fetchSupabaseCustomers(INITIAL_CUSTOMERS),
-            fetchSupabaseMachines(INITIAL_MACHINES),
-            fetchSupabaseJobs(INITIAL_JOBS),
-            fetchSupabaseDieselLogs(INITIAL_DIESEL_LOGS),
+            fetchSupabaseCustomers([]),
+            fetchSupabaseMachines([]),
+            fetchSupabaseJobs([]),
+            fetchSupabaseDieselLogs([]),
           ]);
           if (isMounted) {
-            if (remoteCust && remoteCust.length > 0) setCustomers(remoteCust);
-            if (remoteMach && remoteMach.length > 0) setMachines(remoteMach);
-            if (remoteJobs && remoteJobs.length > 0) setJobs(remoteJobs);
-            if (remoteDiesel && remoteDiesel.length > 0) setDieselLogs(remoteDiesel);
+            if (remoteCust.length > 0) setCustomers(remoteCust);
+            if (remoteMach.length > 0) setMachines(remoteMach);
+            if (remoteJobs.length > 0) setJobs(remoteJobs);
+            if (remoteDiesel.length > 0) setDieselLogs(remoteDiesel);
           }
         } catch (err) {
-          console.warn('Error loading data from Supabase:', err);
+          console.warn('Supabase sync warning:', err);
         }
       }
     };
@@ -144,42 +156,65 @@ export default function Home() {
     return () => { isMounted = false; };
   }, [isSupabaseLive]);
 
-  // Keep role in sync with active user profile
   useEffect(() => {
-    if (user?.role && user.role !== currentRole) {
+    if (user?.role) {
       setRole(user.role);
     }
   }, [user?.role]);
 
-  // Key KPI Calculations
-  const totalOutstanding = customers.reduce((sum, c) => sum + c.balance, 0);
+  const handleLoadDemoData = async () => {
+    const snap = await loadSqliteDemoDataset();
+    applySnapshot(snap);
+  };
+
+  // Financial & Operational KPIs
+  const totalBilled = customers.reduce((sum, c) => sum + (c.totalBilled || 0), 0);
+  const totalCollected = customers.reduce((sum, c) => sum + (c.totalPaid || 0), 0);
+  const totalOutstanding = customers.reduce((sum, c) => sum + (c.balance || 0), 0);
+  const totalDieselExpense = dieselLogs.reduce((sum, d) => sum + (d.totalCost || 0), 0);
+  const totalMaintExpense = maintenanceLogs.reduce((sum, m) => sum + (m.totalCost || 0), 0);
+  const totalDriverBhatta = drivers.reduce((sum, d) => sum + (d.bhattaBalance || 0), 0);
+  const totalExpenses = totalDieselExpense + totalMaintExpense + totalDriverBhatta;
+  const netProfit = totalBilled - totalExpenses;
+
   const totalHoursToday = machines.reduce((sum, m) => sum + (m.dailyHours || 0), 0);
   const activeMachineCount = machines.filter(m => m.status === 'Active').length;
   const fuelAlertCount = dieselLogs.filter(d => d.anomalyAlert).length;
-  const totalDieselExpense = dieselLogs.reduce((sum, d) => sum + d.totalCost, 0);
+  const serviceDueCount = machines.filter(m => (m.serviceHoursLeft ?? 100) <= 25).length;
+  const upcomingBookingsCount = bookings.filter(b => b.status !== 'Cancelled' && b.status !== 'Completed').length;
 
+  // CRUD Handlers
   const handleSaveJob = (newJob) => {
-    // Persist to local SQLite DB
     insertSqliteJob(newJob);
-    // Persist to Supabase DB if connected
     insertSupabaseJob(newJob);
 
-    setJobs([newJob, ...jobs]);
-    
-    setCustomers(customers.map(c => {
-      if (c.name.toLowerCase() === newJob.customer.toLowerCase() || c.id === newJob.customerId) {
+    setJobs(prev => [newJob, ...prev]);
+
+    if (newJob.bookingId) {
+      updateSqliteBookingStatus(newJob.bookingId, 'Completed');
+      setBookings(prev => prev.map(b => b.id === newJob.bookingId ? { ...b, status: 'Completed' } : b));
+    }
+
+    const totalAmt = Number(newJob.totalAmount || 0);
+    const advPaid = newJob.isPaid ? totalAmt : Math.min(totalAmt, Number(newJob.advancePaid || 0));
+    const dueAdded = Math.max(0, totalAmt - advPaid);
+    const unitLabel = getUnitSuffix(newJob.billingType);
+
+    setCustomers(prev => prev.map(c => {
+      if (c.id === newJob.customerId || c.name.toLowerCase() === newJob.customer.toLowerCase()) {
         return {
           ...c,
-          totalBilled: c.totalBilled + newJob.totalAmount,
-          balance: c.balance + newJob.totalAmount,
+          totalBilled: (c.totalBilled || 0) + totalAmt,
+          totalPaid: (c.totalPaid || 0) + advPaid,
+          balance: (c.balance || 0) + dueAdded,
           lastJobDate: newJob.date,
           history: [
             {
               date: newJob.date,
-              implement: newJob.implement,
-              units: `${newJob.units} ${newJob.billingType === 'Per Hour' ? 'hrs' : 'acres'}`,
-              amount: newJob.totalAmount,
-              status: 'Credit'
+              implement: `${newJob.implement}${newJob.challanNo ? ` [${newJob.challanNo}]` : ''}`,
+              units: `${newJob.units} ${unitLabel}`,
+              amount: totalAmt,
+              status: newJob.isPaid ? 'Paid' : advPaid > 0 ? `Part Paid (₹${advPaid})` : 'Credit'
             },
             ...(c.history || [])
           ]
@@ -188,14 +223,22 @@ export default function Home() {
       return c;
     }));
 
-    setMachines(machines.map(m => {
-      if (m.name.toLowerCase() === newJob.machine.toLowerCase() || m.id === newJob.machineId) {
-        const addedHours = newJob.billingType === 'Per Hour' ? newJob.units : 3.5;
+    setMachines(prev => prev.map(m => {
+      if (m.id === newJob.machineId || m.name.toLowerCase() === newJob.machine.toLowerCase()) {
+        const meterDiff = Math.max(0, Number(newJob.endMeter || 0) - Number(newJob.startMeter || 0));
+        const addedMeter = meterDiff > 0
+          ? meterDiff
+          : (newJob.billingType === 'Per Hour' || newJob.billingType === 'Per KM' ? Number(newJob.units || 0) : 0);
+        const addedHrs = newJob.billingType === 'Per Hour' ? Number(newJob.units || 0) : newJob.billingType === 'Per Shift' ? Number(newJob.units || 1) * 8 : meterDiff;
+        const nextMeter = Number(newJob.endMeter || 0) > Number(m.currentMeter || 0)
+          ? Number(newJob.endMeter)
+          : (m.currentMeter || 0) + addedMeter;
+
         return {
           ...m,
-          currentMeter: m.currentMeter + addedHours,
-          dailyHours: (m.dailyHours || 0) + addedHours,
-          serviceHoursLeft: m.serviceHoursLeft - addedHours
+          currentMeter: nextMeter,
+          dailyHours: (m.dailyHours || 0) + addedHrs,
+          serviceHoursLeft: (m.serviceHoursLeft ?? 250) - addedMeter
         };
       }
       return m;
@@ -203,18 +246,17 @@ export default function Home() {
   };
 
   const handleSaveDiesel = (newDiesel) => {
-    // Persist to local SQLite DB
     insertSqliteDiesel(newDiesel);
-    // Persist to Supabase DB if connected
     insertSupabaseDiesel(newDiesel);
+    setDieselLogs(prev => [newDiesel, ...prev]);
 
-    setDieselLogs([newDiesel, ...dieselLogs]);
     if (newDiesel.machineId) {
-      setMachines(machines.map(m => {
+      setMachines(prev => prev.map(m => {
         if (m.id === newDiesel.machineId) {
           return {
             ...m,
-            fuelLevel: Math.min(m.fuelCapacity, m.fuelLevel + newDiesel.liters)
+            fuelLevel: Math.min(m.fuelCapacity || 100, (m.fuelLevel || 0) + newDiesel.liters),
+            hourlyBurnRate: newDiesel.actualBurnRate || m.hourlyBurnRate
           };
         }
         return m;
@@ -222,16 +264,36 @@ export default function Home() {
     }
   };
 
-  const handleAddPayment = (customerId, amount, mode, barterDetail) => {
-    // Persist to local SQLite DB
-    addSqlitePayment(customerId, amount, mode, barterDetail);
+  const handleSaveMaintenance = (newLog) => {
+    insertSqliteMaintenance(newLog);
+    setMaintenanceLogs(prev => [newLog, ...prev]);
+    if (newLog.resetServiceCounter && newLog.machineId) {
+      setMachines(prev => prev.map(m =>
+        m.id === newLog.machineId
+          ? { ...m, serviceHoursLeft: m.serviceInterval || 250, status: 'Active' }
+          : m
+      ));
+    }
+  };
 
-    setCustomers(customers.map(c => {
+  const handleSaveBooking = (newBooking) => {
+    insertSqliteBooking(newBooking);
+    setBookings(prev => [newBooking, ...prev]);
+  };
+
+  const handleUpdateBookingStatus = (bookingId, status) => {
+    updateSqliteBookingStatus(bookingId, status);
+    setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status } : b));
+  };
+
+  const handleAddPayment = (customerId, amount, mode, barterDetail) => {
+    addSqlitePayment(customerId, amount, mode, barterDetail);
+    setCustomers(prev => prev.map(c => {
       if (c.id === customerId) {
-        return {
+        const updated = {
           ...c,
-          totalPaid: c.totalPaid + amount,
-          balance: Math.max(0, c.balance - amount),
+          totalPaid: (c.totalPaid || 0) + amount,
+          balance: Math.max(0, (c.balance || 0) - amount),
           barterPaid: barterDetail || c.barterPaid,
           history: [
             {
@@ -244,36 +306,24 @@ export default function Home() {
             ...(c.history || [])
           ]
         };
+        if (selectedCustomerForKhata?.id === customerId) {
+          setSelectedCustomerForKhata(updated);
+        }
+        return updated;
       }
       return c;
     }));
   };
 
-  const openWhatsAppModal = (customer, job = null) => {
-    setSelectedCustomerForBill(customer);
-    setSelectedJobForBill(job);
-  };
-
-  const openKhataModal = (customer) => {
-    setSelectedCustomerForKhata(customer);
-  };
-
-  const filteredCustomers = customers.filter(c => 
-    c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.village.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.phone.includes(searchQuery)
-  );
-
-  const filteredJobs = jobs.filter(j => 
-    j.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    j.machine.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    j.implement.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
   const handleSaveMachine = (newMachine) => {
     insertSqliteMachine(newMachine);
     insertSupabaseMachine(newMachine);
     setMachines(prev => [newMachine, ...prev]);
+  };
+
+  const handleChangeMachineStatus = (machineId, status) => {
+    updateSqliteMachineStatus(machineId, status);
+    setMachines(prev => prev.map(m => m.id === machineId ? { ...m, status } : m));
   };
 
   const handleSaveCustomer = (newCustomer) => {
@@ -282,804 +332,810 @@ export default function Home() {
     setCustomers(prev => [newCustomer, ...prev]);
   };
 
-  const handleSaveDriver = (newDriver) => {
-    insertSqliteDriver(newDriver);
-    setDrivers(prev => [newDriver, ...prev]);
+  const handleSaveDriver = async (newDriver) => {
+    const saved = await insertSqliteDriver(newDriver);
+    setDrivers(prev => [saved || newDriver, ...prev]);
   };
 
-  // Mandatory Authentication Gate: Always display AuthView first if user is not signed in
+  const handleDriverAction = async (payload) => {
+    const res = await executeSqliteDriverAction(payload);
+    if (res?.success) {
+      if (res.drivers) setDrivers(res.drivers);
+      if (res.driverLogs) setDriverLogs(res.driverLogs);
+    }
+  };
+
+  const handleSaveBusinessProfile = async (profile) => {
+    setBusinessProfile(profile);
+    await saveSqliteBusinessProfile(profile);
+  };
+
+  const openWhatsAppModal = (customer, job = null) => {
+    setSelectedCustomerForBill(customer);
+    setSelectedJobForBill(job);
+  };
+
+  const filteredCustomers = customers.filter(c => {
+    const matchesSearch =
+      c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.village || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.phone || '').includes(searchQuery);
+    if (!matchesSearch) return false;
+    if (khataFilter === 'All') return true;
+    return (c.customerType || 'Farmer') === khataFilter;
+  });
+
+  const filteredJobs = jobs.filter(j =>
+    j.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    j.machine.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    j.implement.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (j.challanNo || '').toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  // Auth Gate
   if (!user) {
     return (
-      <div className="app-screen-container">
-        <div className={`mobile-frame-wrapper ${isExpandedView ? 'desktop-expanded-mode' : ''}`}>
-          <AuthView onOpenSupabaseConfig={() => setIsSupabaseConfigOpen(true)} />
-          <SupabaseConfigModal 
-            isOpen={isSupabaseConfigOpen} 
-            onClose={() => setIsSupabaseConfigOpen(false)} 
-          />
-        </div>
-      </div>
+      <>
+        <AuthView onOpenSupabaseConfig={() => setIsSupabaseConfigOpen(true)} />
+        <SupabaseConfigModal isOpen={isSupabaseConfigOpen} onClose={() => setIsSupabaseConfigOpen(false)} />
+      </>
     );
   }
 
+  // Donut Ring Math (Ref 3 Bankio Expenditure Breakdown)
+  const expTotal = Math.max(1, totalDieselExpense + totalMaintExpense + totalDriverBhatta);
+  const dieselPct = Math.round((totalDieselExpense / expTotal) * 100);
+  const maintPct = Math.round((totalMaintExpense / expTotal) * 100);
+  const bhattaPct = Math.max(0, 100 - dieselPct - maintPct);
+  const circumference = 2 * Math.PI * 52;
+  const dieselDash = (dieselPct / 100) * circumference;
+  const maintDash = (maintPct / 100) * circumference;
+
+  // Bar Chart Data (Ref 3 Bankio Monthly/Equipment Revenue)
+  const chartBars = machines.length > 0
+    ? machines.slice(0, 6).map(m => ({
+        label: m.name.split(' ').slice(0, 2).join(' '),
+        value: jobs.filter(j => (j.machineId ? j.machineId === m.id : j.machine === m.name)).reduce((s, j) => s + (j.totalAmount || 0), 0)
+      }))
+    : [
+        { label: 'JCB 3DX', value: 0 },
+        { label: 'Excavator', value: 0 },
+        { label: 'Tipper', value: 0 },
+        { label: 'Tractor', value: 0 }
+      ];
+  const maxBarValue = Math.max(1000, ...chartBars.map(b => b.value));
+
   return (
-    <div className="app-screen-container">
-      
-      {/* Mobile Frame Container matching Reference UI */}
-      <div className={`mobile-frame-wrapper ${isExpandedView ? 'desktop-expanded-mode' : ''}`}>
-        
-        {/* Top Header matching reference */}
+    <div className="workspace-shell">
+      {currentRole !== 'driver' && (
+        <Sidebar
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          isOpenMobile={isMobileMenuOpen}
+          onCloseMobile={() => setIsMobileMenuOpen(false)}
+          onOpenAddJob={() => { setJobPrefill(null); setIsAddJobOpen(true); }}
+          onOpenBankReport={() => setIsBankReportOpen(true)}
+          onOpenSqliteInfo={() => setIsSqliteInfoOpen(true)}
+          onOpenSettings={() => setIsAuthModalOpen(true)}
+          counts={{
+            jobs: jobs.length,
+            bookings: upcomingBookingsCount,
+            machines: machines.length,
+            customers: customers.length,
+            fuelAlerts: fuelAlertCount,
+            drivers: drivers.length
+          }}
+        />
+      )}
+
+      <div className="workspace-main-col">
         <Navbar
           currentRole={currentRole}
-          setRole={setRole}
-          isExpandedView={isExpandedView}
-          setIsExpandedView={setIsExpandedView}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          onToggleMobileMenu={() => setIsMobileMenuOpen(true)}
           openVoiceModal={() => setIsVoiceOpen(true)}
           onOpenAuth={() => setIsAuthModalOpen(true)}
-          onOpenSupabaseConfig={() => setIsSupabaseConfigOpen(true)}
           onOpenSqliteInfo={() => setIsSqliteInfoOpen(true)}
-          totalAlerts={fuelAlertCount}
+          totalAlerts={fuelAlertCount + serviceDueCount}
         />
 
-        {/* Dedicated Inner Scroll Container for smooth internal scrolling */}
-        <div className="app-scrollable-content">
-          {/* If DRIVER MODE is active */}
-        {currentRole === 'driver' ? (
-          <div style={{ padding: '0 20px 20px 20px' }}>
-            <DriverModeView 
+        <main className="workspace-content">
+          {currentRole === 'driver' ? (
+            <DriverModeView
               machines={machines}
               onSaveDriverJob={handleSaveJob}
               currentDriver={drivers[0]}
+              userName={user?.name}
             />
-          </div>
-        ) : (
-          <div>
-
-            {/* Hero Blue Wave Gradient Balance Card (The focal element from reference Dashboard 1 & 2) */}
-            <div className="hero-balance-card">
-              <div className="hero-balance-top">
-                <span className="balance-card-label">{language === 'hi' ? 'बकाया राशि' : 'Receivables'}</span>
-                <div className="pill-selector">
-                  <span>{language === 'hi' ? 'खाता' : 'Ledger'}</span>
-                  <span style={{ fontSize: '0.65rem' }}>▾</span>
-                </div>
-              </div>
-
-              <div className="hero-balance-value">
-                ₹{totalOutstanding.toLocaleString('en-IN')}
-              </div>
-
-              {/* Glowing SVG Wave Chart */}
-              <svg className="wave-graphic-svg" viewBox="0 0 300 50" preserveAspectRatio="none">
-                <path 
-                  d="M0,35 C50,15 90,45 150,20 C210,-5 250,30 300,10 L300,50 L0,50 Z" 
-                  fill="rgba(255, 255, 255, 0.15)" 
-                />
-                <path 
-                  d="M0,35 C50,15 90,45 150,20 C210,-5 250,30 300,10" 
-                  fill="none" 
-                  stroke="#ffffff" 
-                  strokeWidth="2.5" 
-                  strokeLinecap="round" 
-                />
-              </svg>
-
-              {/* Card Footer Metric Chips */}
-              <div className="hero-card-footer">
-                <span className="balance-chip balance-chip-income">
-                  <ArrowUpRight style={{ width: 13, height: 13 }} /> ₹{totalOutstanding.toLocaleString('en-IN')}
-                </span>
-                <span className="balance-chip balance-chip-expense">
-                  <ArrowDownRight style={{ width: 13, height: 13 }} /> ₹{totalDieselExpense.toLocaleString('en-IN')}
-                </span>
-                <span className="balance-chip">
-                  {totalHoursToday.toFixed(1)}h
-                </span>
-              </div>
-            </div>
-
-            {/* Quick Action Circles Strip (matching reference UI) */}
-            <div className="quick-action-strip">
-              <button 
-                onClick={() => setIsAddJobOpen(true)}
-                className="action-circle-item"
-                title="Record Job / नया कार्य दर्ज करें"
-              >
-                <div className="action-icon-bubble action-bubble-green">
-                  <Plus style={{ width: 22, height: 22 }} />
-                </div>
-                <span className="action-bubble-label">{language === 'hi' ? 'कार्य' : 'Record'}</span>
-              </button>
-
-              <button 
-                onClick={() => setIsAddDieselOpen(true)}
-                className="action-circle-item"
-                title="Log Fuel Slip / डीजल पर्ची दर्ज करें"
-              >
-                <div className="action-icon-bubble action-bubble-amber">
-                  <Fuel style={{ width: 20, height: 20 }} />
-                </div>
-                <span className="action-bubble-label">{language === 'hi' ? 'डीजल' : 'Fuel'}</span>
-              </button>
-
-              <button 
-                onClick={() => setIsVoiceOpen(true)}
-                className="action-circle-item"
-                title="Voice Assistant / आवाज सहायक"
-              >
-                <div className="action-icon-bubble action-bubble-purple">
-                  <Mic style={{ width: 20, height: 20 }} />
-                </div>
-                <span className="action-bubble-label">{language === 'hi' ? 'आवाज' : 'Voice'}</span>
-              </button>
-
-              <button 
-                onClick={() => setIsBankReportOpen(true)}
-                className="action-circle-item"
-                title="Bank Statement & P&L / बैंक रिपोर्ट"
-              >
-                <div className="action-icon-bubble action-bubble-blue">
-                  <BarChart3 style={{ width: 20, height: 20 }} />
-                </div>
-                <span className="action-bubble-label">{language === 'hi' ? 'लेखा' : 'P&L'}</span>
-              </button>
-
-              <button 
-                onClick={() => setIsAddCustomerOpen(true)}
-                className="action-circle-item"
-                title="Add Farmer / नया किसान जोड़ें"
-              >
-                <div className="action-icon-bubble" style={{ background: '#2563eb', color: '#ffffff' }}>
-                  <UserPlus style={{ width: 20, height: 20 }} />
-                </div>
-                <span className="action-bubble-label">{language === 'hi' ? 'किसान' : 'Farmer'}</span>
-              </button>
-
-              <button 
-                onClick={() => setIsAddMachineOpen(true)}
-                className="action-circle-item"
-                title="Add Machinery / नई मशीन जोड़ें"
-              >
-                <div className="action-icon-bubble" style={{ background: '#059669', color: '#ffffff' }}>
-                  <Tractor style={{ width: 20, height: 20 }} />
-                </div>
-                <span className="action-bubble-label">{language === 'hi' ? 'मशीन' : 'Machine'}</span>
-              </button>
-            </div>
-
-            {/* Segmented Filter Pills (matching reference 1D 1W 1M 3M / Manage Invest) */}
-            <div className="segmented-pill-bar">
-              <button 
-                onClick={() => setActiveTab('overview')}
-                className={`segmented-pill-btn ${activeTab === 'overview' ? 'active' : ''}`}
-              >
-                {language === 'hi' ? 'अवलोकन' : 'Overview'}
-              </button>
-              <button 
-                onClick={() => setActiveTab('khata')}
-                className={`segmented-pill-btn ${activeTab === 'khata' ? 'active' : ''}`}
-              >
-                {language === 'hi' ? 'खाता' : 'Khata'}
-              </button>
-              <button 
-                onClick={() => setActiveTab('jobs')}
-                className={`segmented-pill-btn ${activeTab === 'jobs' ? 'active' : ''}`}
-              >
-                {language === 'hi' ? 'कार्य' : 'Jobs'}
-              </button>
-              <button 
-                onClick={() => setActiveTab('diesel')}
-                className={`segmented-pill-btn ${activeTab === 'diesel' ? 'active' : ''}`}
-              >
-                {language === 'hi' ? 'डीजल' : 'Diesel'}
-              </button>
-              <button 
-                onClick={() => setActiveTab('fleet')}
-                className={`segmented-pill-btn ${activeTab === 'fleet' ? 'active' : ''}`}
-              >
-                {language === 'hi' ? 'फ्लीट' : 'Fleet'}
-              </button>
-            </div>
-
-            {/* VIEW TAB 1: OVERVIEW */}
-            {activeTab === 'overview' && (
-              <div>
-                
-                {/* Machine Utilization Donut Ring (matching reference "Your Account Spendings") */}
-                <div className="app-section">
-                  <div className="donut-spending-card">
-                    <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                      <span className="section-main-title" style={{ fontSize: '0.95rem' }}>
-                        {language === 'hi' ? 'आज फ्लीट उपयोग' : 'Fleet Utilization Today'}
-                      </span>
-                      <span className="badge-soft-green" style={{ padding: '2px 8px', borderRadius: 999, fontSize: '0.68rem', fontWeight: 700 }}>
-                        {activeMachineCount} of {machines.length} {language === 'hi' ? 'सक्रिय' : 'Active'}
-                      </span>
+          ) : (
+            <>
+              {/* TAB: OVERVIEW (BANKIO + BUILDCORE) */}
+              {activeTab === 'overview' && (
+                <div>
+                  <div className="page-title-bar">
+                    <div>
+                      <h1 className="page-heading">
+                        {language === 'hi' ? 'फ्लीट और वित्तीय सारांश' : 'Financial & Fleet Insights'}
+                      </h1>
+                      <p className="page-subheading">
+                        {businessProfile?.name || 'FleetKhata Agri & Infra'} • Real-time dispatch, khata &amp; cost audit
+                      </p>
                     </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button type="button" onClick={() => setIsAddCustomerOpen(true)} className="btn-outline-clean">
+                        <UserPlus style={{ width: 15, height: 15 }} /> + Client
+                      </button>
+                      <button type="button" onClick={() => setIsAddMachineOpen(true)} className="btn-outline-clean">
+                        <Truck style={{ width: 15, height: 15 }} /> + Equipment
+                      </button>
+                      <button type="button" onClick={() => setIsAddDieselOpen(true)} className="btn-outline-clean">
+                        <Fuel style={{ width: 15, height: 15, color: '#ea580c' }} /> + Fuel Slip
+                      </button>
+                      <button type="button" onClick={() => { setJobPrefill(null); setIsAddJobOpen(true); }} className="btn-primary-orange">
+                        <Plus style={{ width: 15, height: 15 }} /> {t('recordJob', 'Record Job')}
+                      </button>
+                    </div>
+                  </div>
 
-                    <div className="donut-visual-container">
-                      <svg width="140" height="140" viewBox="0 0 140 140">
-                        {/* Background ring */}
-                        <circle cx="70" cy="70" r="54" fill="none" stroke="#f1f5f9" strokeWidth="12" />
-                        {totalHoursToday > 0 && (
-                          <circle 
-                            cx="70" 
-                            cy="70" 
-                            r="54" 
-                            fill="none" 
-                            stroke="#10b981" 
-                            strokeWidth="12"
-                            strokeDasharray={`${Math.min(339, Math.round((totalHoursToday / 20) * 339))} 340`} 
-                            strokeDashoffset="0" 
-                            strokeLinecap="round" 
-                          />
-                        )}
-                      </svg>
-                      <div className="donut-center-stat">
-                        <div className="donut-center-number">{totalHoursToday.toFixed(1)}h</div>
-                        <div className="donut-center-sub">{language === 'hi' ? 'कुल घंटे' : 'Hours'}</div>
+                  {/* Empty Onboarding Banner with 1-Click Sample Fleet Loader */}
+                  {machines.length === 0 && customers.length === 0 && (
+                    <div className="surface-card" style={{ marginBottom: 18, borderLeft: '4px solid #ea580c', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+                      <div>
+                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.98rem', color: '#14171a' }}>
+                          Welcome to {businessProfile?.name} — Start Adding Equipment or Load Sample Fleet
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 2 }}>
+                          Register your Tractors, JCBs, Excavators, and Tippers manually, or load a ready Construction + Agri sample dataset to test every workflow immediately.
+                        </div>
+                      </div>
+                      <button type="button" onClick={handleLoadDemoData} className="btn-primary-orange">
+                        <Sparkles style={{ width: 15, height: 15 }} /> Load Sample Fleet &amp; Khata
+                      </button>
+                    </div>
+                  )}
+
+                  {/* 4 Financial KPI Cards (Ref 3 Bankio Top Row) */}
+                  <div className="kpi-grid-4">
+                    <div className="kpi-card kpi-card-forest">
+                      <div className="kpi-card-label">
+                        <span>{t('receivables', 'Outstanding Receivables')}</span>
+                        <ArrowUpRight style={{ width: 16, height: 16, opacity: 0.85 }} />
+                      </div>
+                      <div className="kpi-card-value">₹{totalOutstanding.toLocaleString('en-IN')}</div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', opacity: 0.88 }}>
+                        <span>{customers.length} Clients / Sites</span>
+                        <button type="button" onClick={() => setActiveTab('khata')} style={{ background: 'rgba(255,255,255,0.16)', border: 'none', color: '#fff', padding: '3px 9px', borderRadius: 999, fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer' }}>
+                          Open Khata →
+                        </button>
                       </div>
                     </div>
 
-                    {machines.length === 0 ? (
-                      <div style={{ textAlign: 'center', padding: '12px 10px', fontSize: '0.78rem', color: '#64748b' }}>
-                        {language === 'hi' ? 'कोई मशीन नहीं जुड़ी है। मशीन जोड़ने के लिए "मशीन" पर टैप करें।' : 'No machines registered yet. Tap "Machine" above to add your first tractor.'}
+                    <div className="kpi-card">
+                      <div className="kpi-card-label">
+                        <span>Gross Revenue Billed</span>
+                        <span className="badge-soft-green" style={{ padding: '2px 7px', borderRadius: 999, fontSize: '0.66rem', fontWeight: 700 }}>
+                          {jobs.length} Jobs
+                        </span>
                       </div>
-                    ) : (
-                      <div className="donut-legend-chips">
-                        {machines.map((m) => {
-                          const isAct = m.status === 'Active';
-                          return (
-                            <span 
-                              key={m.id} 
-                              className="legend-badge" 
-                              style={{ 
-                                background: isAct ? '#ecfdf5' : '#f1f5f9', 
-                                color: isAct ? '#059669' : '#475569' 
-                              }}
-                            >
-                              <span style={{ width: 8, height: 8, borderRadius: '50%', background: isAct ? '#10b981' : '#94a3b8' }}></span>
-                              {m.name} ({m.dailyHours || 0}h)
+                      <div className="kpi-card-value">₹{totalBilled.toLocaleString('en-IN')}</div>
+                      <div style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 600 }}>
+                        Collected: ₹{totalCollected.toLocaleString('en-IN')}
+                      </div>
+                    </div>
+
+                    <div className="kpi-card">
+                      <div className="kpi-card-label">
+                        <span>Operating Expenses</span>
+                        <ArrowDownRight style={{ width: 15, height: 15, color: '#dc2626' }} />
+                      </div>
+                      <div className="kpi-card-value">₹{totalExpenses.toLocaleString('en-IN')}</div>
+                      <div style={{ fontSize: '0.71rem', color: '#64748b' }}>
+                        Fuel ₹{totalDieselExpense.toLocaleString('en-IN')} • Spares ₹{totalMaintExpense.toLocaleString('en-IN')}
+                      </div>
+                    </div>
+
+                    <div className="kpi-card">
+                      <div className="kpi-card-label">
+                        <span>Net Operating Margin</span>
+                        <button type="button" onClick={() => setIsBankReportOpen(true)} style={{ background: 'none', border: 'none', color: '#ea580c', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}>
+                          P&amp;L →
+                        </button>
+                      </div>
+                      <div className="kpi-card-value" style={{ color: netProfit >= 0 ? '#059669' : '#dc2626' }}>
+                        ₹{netProfit.toLocaleString('en-IN')}
+                      </div>
+                      <div style={{ fontSize: '0.71rem', color: '#64748b' }}>
+                        Includes ₹{totalDriverBhatta.toLocaleString('en-IN')} operator bhatta
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Orange Fleet Readiness Strip (Ref 2 BuildCore) */}
+                  <div className="orange-stats-strip" style={{ marginBottom: 18 }}>
+                    <div className="orange-stat-cell" style={{ cursor: 'pointer' }} onClick={() => setActiveTab('fleet')}>
+                      <Truck style={{ width: 22, height: 22, flexShrink: 0 }} />
+                      <div>
+                        <div className="orange-stat-num">{activeMachineCount} / {machines.length}</div>
+                        <div className="orange-stat-lbl">Active Equipment</div>
+                      </div>
+                    </div>
+                    <div className="orange-stat-cell" style={{ cursor: 'pointer' }} onClick={() => setActiveTab('jobs')}>
+                      <Clock style={{ width: 22, height: 22, flexShrink: 0 }} />
+                      <div>
+                        <div className="orange-stat-num">{totalHoursToday.toFixed(1)}h</div>
+                        <div className="orange-stat-lbl">Logged Shift Hours</div>
+                      </div>
+                    </div>
+                    <div className="orange-stat-cell" style={{ cursor: 'pointer' }} onClick={() => setActiveTab('bookings')}>
+                      <CalendarClock style={{ width: 22, height: 22, flexShrink: 0 }} />
+                      <div>
+                        <div className="orange-stat-num">{upcomingBookingsCount}</div>
+                        <div className="orange-stat-lbl">Scheduled Dispatches</div>
+                      </div>
+                    </div>
+                    <div className="orange-stat-cell" style={{ cursor: 'pointer' }} onClick={() => setActiveTab(fuelAlertCount > 0 ? 'diesel' : 'fleet')}>
+                      <AlertTriangle style={{ width: 22, height: 22, flexShrink: 0 }} />
+                      <div>
+                        <div className="orange-stat-num">{fuelAlertCount + serviceDueCount}</div>
+                        <div className="orange-stat-lbl">Fuel / Service Alerts</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 2-Column Analytics (Ref 3 Bankio Donut + Bar Chart) */}
+                  <div className="analytics-grid-2">
+                    {/* Expenditure Category Ring */}
+                    <div className="surface-card">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem' }}>
+                          Expenditure Breakdown
+                        </div>
+                        <span style={{ fontSize: '0.72rem', color: '#64748b' }}>Live Costs</span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', justifyContent: 'center' }}>
+                        <div style={{ position: 'relative', width: 140, height: 140 }}>
+                          <svg width="140" height="140" viewBox="0 0 140 140" style={{ transform: 'rotate(-90deg)' }}>
+                            <circle cx="70" cy="70" r="52" fill="none" stroke="#eceee9" strokeWidth="13" />
+                            {totalExpenses > 0 && (
+                              <>
+                                <circle
+                                  cx="70" cy="70" r="52" fill="none"
+                                  stroke="#0f3d33" strokeWidth="13"
+                                  strokeDasharray={`${dieselDash} ${circumference}`}
+                                  strokeLinecap="round"
+                                />
+                                <circle
+                                  cx="70" cy="70" r="52" fill="none"
+                                  stroke="#ea580c" strokeWidth="13"
+                                  strokeDasharray={`${maintDash} ${circumference}`}
+                                  strokeDashoffset={-dieselDash}
+                                  strokeLinecap="round"
+                                />
+                              </>
+                            )}
+                          </svg>
+                          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+                            <span style={{ fontSize: '0.64rem', color: '#64748b', fontWeight: 600 }}>Total Cost</span>
+                            <strong style={{ fontSize: '0.95rem', fontFamily: 'var(--font-mono)', color: '#14171a' }}>
+                              ₹{totalExpenses.toLocaleString('en-IN')}
+                            </strong>
+                          </div>
+                        </div>
+
+                        <div style={{ flex: 1, minWidth: 160, display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.76rem' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#0f3d33' }} />
+                              Diesel &amp; Fuel
                             </span>
+                            <strong style={{ fontFamily: 'var(--font-mono)' }}>₹{totalDieselExpense.toLocaleString('en-IN')} ({totalExpenses > 0 ? dieselPct : 0}%)</strong>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#ea580c' }} />
+                              Spares &amp; Repairs
+                            </span>
+                            <strong style={{ fontFamily: 'var(--font-mono)' }}>₹{totalMaintExpense.toLocaleString('en-IN')} ({totalExpenses > 0 ? maintPct : 0}%)</strong>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#94a3b8' }} />
+                              Operator Bhatta
+                            </span>
+                            <strong style={{ fontFamily: 'var(--font-mono)' }}>₹{totalDriverBhatta.toLocaleString('en-IN')} ({totalExpenses > 0 ? bhattaPct : 0}%)</strong>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Revenue by Equipment Bar Chart */}
+                    <div className="surface-card">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem' }}>
+                          Equipment Revenue Distribution
+                        </div>
+                        <button type="button" onClick={() => setIsBankReportOpen(true)} className="btn-outline-clean" style={{ padding: '4px 10px', fontSize: '0.72rem' }}>
+                          Full P&amp;L
+                        </button>
+                      </div>
+
+                      <div style={{ height: 150, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', gap: 12, paddingTop: 14, borderBottom: '1px solid #e4e6e2' }}>
+                        {chartBars.map((bar, idx) => {
+                          const heightPct = Math.max(8, Math.round((bar.value / maxBarValue) * 100));
+                          return (
+                            <div key={idx} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: 6 }}>
+                              <span style={{ fontSize: '0.66rem', fontFamily: 'var(--font-mono)', color: '#64748b' }}>
+                                {bar.value > 0 ? `₹${Math.round(bar.value / 1000)}k` : '₹0'}
+                              </span>
+                              <div
+                                style={{
+                                  width: '56%',
+                                  maxWidth: 40,
+                                  height: `${heightPct}%`,
+                                  borderRadius: '10px 10px 4px 4px',
+                                  background: idx % 2 === 0 ? '#0f3d33' : '#ea580c',
+                                  transition: 'height 0.25s ease'
+                                }}
+                              />
+                            </div>
                           );
                         })}
                       </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Recent Field Logs (Styled like "Transactions" in reference Dashboard 1 & 4) */}
-                <div className="app-section">
-                  <div className="section-header-row">
-                    <h3 className="section-main-title">{language === 'hi' ? 'हाल के कार्य' : 'Recent Field Operations'}</h3>
-                    <span 
-                      onClick={() => setActiveTab('jobs')}
-                      className="section-link-action"
-                    >
-                      <span>{language === 'hi' ? 'सभी देखें' : 'View All'} ({jobs.length})</span>
-                      <ChevronRight style={{ width: 14, height: 14 }} />
-                    </span>
-                  </div>
-
-                  <div className="transaction-list-card">
-                    {filteredJobs.length === 0 ? (
-                      <div style={{ textAlign: 'center', padding: '24px 16px', color: '#64748b', fontSize: '0.82rem' }}>
-                        <p style={{ fontWeight: 700, color: '#334155' }}>
-                          {language === 'hi' ? 'कोई कार्य दर्ज नहीं' : 'No field operations recorded'}
-                        </p>
-                        <p style={{ fontSize: '0.75rem', marginTop: 4 }}>
-                          {language === 'hi' ? 'पहला कार्य जोड़ने के लिए ऊपर "कार्य" पर टैप करें।' : 'Tap "Record" above to log your first field operation.'}
-                        </p>
-                      </div>
-                    ) : (
-                      filteredJobs.slice(0, 3).map((job) => {
-                        const customerObj = customers.find(c => c.name.toLowerCase() === job.customer.toLowerCase()) || {
-                          name: job.customer,
-                          village: job.village || 'Field',
-                          phone: '',
-                          balance: job.totalAmount
-                        };
-
-                        return (
-                          <div key={job.id} className="transaction-row-item">
-                            <div className="transaction-left-group">
-                              <div className="trans-icon-box trans-icon-green">
-                                <Tractor style={{ width: 22, height: 22 }} />
-                              </div>
-                              <div>
-                                <div className="trans-title">{job.customer}</div>
-                                <div className="trans-subtitle">
-                                  {job.implement} • {job.units} {job.billingType === 'Per Hour' ? 'hrs' : 'acres'}
-                                </div>
-                                <div style={{ fontSize: '0.65rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: 3, marginTop: 2 }}>
-                                  <CheckCircle2 style={{ width: 11, height: 11 }} /> GPS Geotag Verified
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="trans-right-amount">
-                              <div className="trans-amount-bold trans-amount-credit">
-                                + ₹{job.totalAmount.toLocaleString('en-IN')}
-                              </div>
-                              <button
-                                onClick={() => openWhatsAppModal(customerObj, job)}
-                                style={{
-                                  marginTop: 4,
-                                  padding: '3px 8px',
-                                  borderRadius: 6,
-                                  background: '#ecfdf5',
-                                  border: '1px solid #a7f3d0',
-                                  color: '#059669',
-                                  fontSize: '0.68rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: 3
-                                }}
-                              >
-                                <Share2 style={{ width: 10, height: 10 }} /> WhatsApp Bill
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-
-                {/* Farmer Khata Watchlist (Styled like "Top Gainers / Stocks Watchlist" in reference Dashboard 2) */}
-                <div className="app-section">
-                  <div className="section-header-row">
-                    <h3 className="section-main-title">{language === 'hi' ? 'किसान खाता सूची' : 'Farmer Khata & Trust Scores'}</h3>
-                    <span 
-                      onClick={() => setActiveTab('khata')}
-                      className="section-link-action"
-                    >
-                      <span>{language === 'hi' ? 'सभी खाते' : 'All Accounts'} ({customers.length})</span>
-                      <ChevronRight style={{ width: 14, height: 14 }} />
-                    </span>
-                  </div>
-
-                  <div className="transaction-list-card">
-                    {filteredCustomers.length === 0 ? (
-                      <div style={{ textAlign: 'center', padding: '24px 16px', color: '#64748b', fontSize: '0.82rem' }}>
-                        <p style={{ fontWeight: 700, color: '#334155' }}>
-                          {language === 'hi' ? 'कोई किसान खाता नहीं' : 'No farmers in Khata yet'}
-                        </p>
-                        <p style={{ fontSize: '0.75rem', marginTop: 4 }}>
-                          {language === 'hi' ? 'नया खाता खोलने के लिए ऊपर "किसान" पर टैप करें।' : 'Tap "Farmer" above to add your first customer ledger.'}
-                        </p>
-                      </div>
-                    ) : (
-                      filteredCustomers.slice(0, 3).map((customer) => {
-                        return (
-                          <div key={customer.id} className="transaction-row-item">
-                            <div className="transaction-left-group">
-                              <div className="trans-icon-box trans-icon-blue" style={{ fontWeight: 800 }}>
-                                {customer.name.charAt(0)}
-                              </div>
-                              <div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                  <span className="trans-title">{customer.name}</span>
-                                  <span className={customer.trustScore >= 80 ? 'badge-soft-green' : 'badge-soft-amber'} style={{ padding: '1px 6px', borderRadius: 999, fontSize: '0.65rem', fontWeight: 700 }}>
-                                    {customer.trustScore}% Trust
-                                  </span>
-                                </div>
-                                <div className="trans-subtitle">
-                                  {customer.village} • Mandi: {customer.mandiDay}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="trans-right-amount">
-                              <div className="trans-amount-bold" style={{ color: '#0f172a' }}>
-                                ₹{customer.balance.toLocaleString('en-IN')}
-                              </div>
-                              <span style={{ fontSize: '0.68rem', color: '#64748b' }}>Balance Due</span>
-                              <div style={{ display: 'flex', gap: 4, marginTop: 4, justifyContent: 'flex-end' }}>
-                                <button
-                                  onClick={() => openKhataModal(customer)}
-                                  style={{ padding: '3px 7px', borderRadius: 6, background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#334155', fontSize: '0.68rem', fontWeight: 600, cursor: 'pointer' }}
-                                >
-                                  Ledger
-                                </button>
-                                <button
-                                  onClick={() => openWhatsAppModal(customer)}
-                                  style={{ padding: '3px 7px', borderRadius: 6, background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer' }}
-                                >
-                                  Share
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-
-                {/* Monthly Work Targets (matching reference "Monthly Budgets") */}
-                <div className="app-section">
-                  {(() => {
-                    const totalLoggedHours = jobs.reduce((sum, j) => sum + (j.billingType === 'Per Hour' ? (Number(j.units) || 0) : 0), 0);
-                    const targetHours = 100;
-                    const targetPct = targetHours > 0 ? Math.min(100, Math.round((totalLoggedHours / targetHours) * 100)) : 0;
-                    return (
-                      <div style={{ padding: 18, borderRadius: 20, background: '#ffffff', border: '1px solid #edf2f7', boxShadow: 'var(--shadow-card)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                          <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0f172a' }}>
-                            {language === 'hi' ? 'मासिक कार्य लक्ष्य' : 'Monthly Field Target'}
+                      <div style={{ display: 'flex', justifyContent: 'space-around', paddingTop: 8 }}>
+                        {chartBars.map((bar, idx) => (
+                          <span key={idx} style={{ fontSize: '0.72rem', fontWeight: 600, color: '#475569', flex: 1, textAlign: 'center' }}>
+                            {bar.label}
                           </span>
-                          <span className="badge-soft-blue" style={{ padding: '2px 8px', borderRadius: 999, fontSize: '0.7rem', fontWeight: 700 }}>
-                            {targetPct}% {language === 'hi' ? 'पूर्ण' : 'Reached'}
-                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Dark Header Recent Operations Table (Ref 3 Bankio) */}
+                  <div className="dark-header-table-wrap">
+                    <div style={{ padding: '14px 18px', borderBottom: '1px solid #e4e6e2', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.98rem' }}>
+                          Recent Dispatch &amp; Site Operations
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: 10 }}>
-                          {totalLoggedHours.toFixed(1)} of {targetHours}h {language === 'hi' ? 'नियोजित घंटे पूर्ण' : 'planned tractor hours logged'}
-                        </div>
-                        <div style={{ width: '100%', height: 8, borderRadius: 999, background: '#f1f5f9', overflow: 'hidden' }}>
-                          <div style={{ width: `${targetPct}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #3b82f6, #2563eb)' }}></div>
+                        <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                          Verified meter logs, multi-metric billing, and instant WhatsApp QR receipts
                         </div>
                       </div>
-                    );
-                  })()}
-                </div>
-
-              </div>
-            )}
-
-            {/* VIEW TAB 2: FARMER KHATA DIRECTORY */}
-            {activeTab === 'khata' && (
-              <div className="app-section">
-                <div className="section-header-row">
-                  <div>
-                    <h2 className="section-main-title">Farmer Credit Ledgers (Khata)</h2>
-                    <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                      Track outstanding credit, trust rating, and send instant WhatsApp invoices
-                    </p>
+                      <button type="button" onClick={() => setActiveTab('jobs')} className="btn-outline-clean" style={{ fontSize: '0.74rem', padding: '5px 11px' }}>
+                        View All ({jobs.length}) →
+                      </button>
+                    </div>
+                    <div className="data-table-scroll">
+                      <table className="ops-table">
+                        <thead>
+                          <tr>
+                            <th>Date &amp; Challan</th>
+                            <th>Client / Site</th>
+                            <th>Equipment &amp; Implement</th>
+                            <th>Meter &amp; Usage</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredJobs.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} style={{ textAlign: 'center', padding: 32, color: '#64748b' }}>
+                                No operations logged yet. Click &quot;Record Job&quot; to log your first shift.
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredJobs.slice(0, 6).map((job) => {
+                              const customerObj = customers.find(c => c.id === job.customerId || c.name.toLowerCase() === job.customer.toLowerCase()) || {
+                                name: job.customer,
+                                village: job.fieldLocation || 'Site',
+                                phone: '',
+                                balance: job.totalAmount,
+                                mandiDay: 'Monday'
+                              };
+                              return (
+                                <tr key={job.id}>
+                                  <td>
+                                    <div style={{ fontWeight: 700, color: '#14171a' }}>{job.date}</div>
+                                    <div style={{ fontSize: '0.68rem', color: '#64748b', fontFamily: 'var(--font-mono)' }}>
+                                      {job.time} {job.challanNo ? `• #${job.challanNo}` : ''}
+                                    </div>
+                                  </td>
+                                  <td>
+                                    <div style={{ fontWeight: 700, color: '#14171a' }}>{job.customer}</div>
+                                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{job.fieldLocation}</div>
+                                  </td>
+                                  <td>
+                                    <div style={{ fontWeight: 700 }}>{job.machine}</div>
+                                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{job.implement}</div>
+                                  </td>
+                                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>
+                                    <div>{job.units} {getUnitSuffix(job.billingType)}</div>
+                                    <div style={{ fontSize: '0.68rem', color: '#64748b' }}>{job.startMeter} → {job.endMeter}</div>
+                                  </td>
+                                  <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#0f3d33' }}>
+                                    ₹{Number(job.totalAmount || 0).toLocaleString('en-IN')}
+                                  </td>
+                                  <td>
+                                    <span className={job.isPaid ? 'badge-soft-green' : 'badge-soft-amber'} style={{ padding: '2px 8px', borderRadius: 999, fontSize: '0.68rem', fontWeight: 700 }}>
+                                      {job.isPaid ? 'Paid' : 'On Khata'}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <button
+                                      type="button"
+                                      onClick={() => openWhatsAppModal(customerObj, job)}
+                                      className="btn-outline-clean"
+                                      style={{ padding: '4px 9px', fontSize: '0.7rem' }}
+                                    >
+                                      <Share2 style={{ width: 11, height: 11, color: '#059669' }} /> Bill
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button 
-                      onClick={() => setIsAddCustomerOpen(true)}
-                      className="amount-chip-btn"
-                      style={{ background: '#eff6ff', color: '#2563eb', borderColor: '#bfdbfe' }}
-                    >
-                      + Add Farmer
+                </div>
+              )}
+
+              {/* TAB: CLIENTS & KHATA */}
+              {activeTab === 'khata' && (
+                <div>
+                  <div className="page-title-bar">
+                    <div>
+                      <h2 className="page-heading">Client &amp; Contractor Khata Ledgers</h2>
+                      <p className="page-subheading">
+                        Track credit limits, trust ratings, barter/material offsets, and instant WhatsApp QR invoices
+                      </p>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button type="button" onClick={() => setIsAddCustomerOpen(true)} className="btn-primary-forest">
+                        <UserPlus style={{ width: 15, height: 15 }} /> + Add Client / Site
+                      </button>
+                      <button type="button" onClick={() => { setJobPrefill(null); setIsAddJobOpen(true); }} className="btn-primary-orange">
+                        + Record Job
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="category-filter-strip">
+                    {['All', 'Farmer', 'Contractor / Site'].map(tFilter => (
+                      <button
+                        key={tFilter}
+                        type="button"
+                        onClick={() => setKhataFilter(tFilter)}
+                        className={`category-pill-btn ${khataFilter === tFilter ? 'active' : ''}`}
+                      >
+                        {tFilter}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="dark-header-table-wrap">
+                    <div className="data-table-scroll">
+                      <table className="ops-table">
+                        <thead>
+                          <tr>
+                            <th>Client / Contractor</th>
+                            <th>Location &amp; Cycle</th>
+                            <th>Trust &amp; Limit</th>
+                            <th>Billed / Paid</th>
+                            <th>Balance Due</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredCustomers.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} style={{ textAlign: 'center', padding: 36, color: '#64748b' }}>
+                                No clients found. Click &quot;+ Add Client / Site&quot; to register a farmer or contractor.
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredCustomers.map(c => {
+                              const creditPct = c.creditLimit > 0 ? Math.min(100, Math.round((c.balance / c.creditLimit) * 100)) : 0;
+                              const isRisk = c.trustScore < 70 || creditPct > 85;
+                              return (
+                                <tr key={c.id}>
+                                  <td>
+                                    <div style={{ fontWeight: 800, color: '#14171a', display: 'flex', alignItems: 'center', gap: 6 }}>
+                                      <span>{c.name}</span>
+                                      {c.customerType === 'Contractor / Site' && (
+                                        <Building2 style={{ width: 13, height: 13, color: '#ea580c' }} />
+                                      )}
+                                    </div>
+                                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                                      {c.phone ? `+91 ${c.phone}` : 'No mobile'} {c.gstin ? `• ${c.gstin}` : ''}
+                                    </div>
+                                  </td>
+                                  <td>
+                                    <div style={{ fontWeight: 600 }}>{c.village}</div>
+                                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Cycle: {c.mandiDay}</div>
+                                  </td>
+                                  <td>
+                                    <span className={c.trustScore >= 80 ? 'badge-soft-green' : 'badge-soft-amber'} style={{ padding: '2px 7px', borderRadius: 999, fontSize: '0.68rem', fontWeight: 700 }}>
+                                      {c.trustScore}% Trust
+                                    </span>
+                                    <div style={{ fontSize: '0.68rem', color: '#64748b', marginTop: 3 }}>
+                                      {creditPct}% of ₹{(c.creditLimit || 50000).toLocaleString('en-IN')}
+                                    </div>
+                                  </td>
+                                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>
+                                    <div>Billed: ₹{(c.totalBilled || 0).toLocaleString('en-IN')}</div>
+                                    <div style={{ color: '#059669' }}>Paid: ₹{(c.totalPaid || 0).toLocaleString('en-IN')}</div>
+                                  </td>
+                                  <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '0.94rem', color: isRisk ? '#dc2626' : '#14171a' }}>
+                                    ₹{(c.balance || 0).toLocaleString('en-IN')}
+                                  </td>
+                                  <td>
+                                    <div style={{ display: 'flex', gap: 6 }}>
+                                      <button type="button" onClick={() => setSelectedCustomerForKhata(c)} className="btn-outline-clean" style={{ padding: '5px 10px', fontSize: '0.72rem' }}>
+                                        Ledger
+                                      </button>
+                                      <button type="button" onClick={() => openWhatsAppModal(c)} className="btn-primary-forest" style={{ padding: '5px 10px', fontSize: '0.72rem' }}>
+                                        <Share2 style={{ width: 12, height: 12 }} /> Bill
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: DISPATCH & JOBS */}
+              {activeTab === 'jobs' && (
+                <div>
+                  <div className="page-title-bar">
+                    <div>
+                      <h2 className="page-heading">All Site &amp; Field Operations</h2>
+                      <p className="page-subheading">Complete log of meter readings, GPS geotags, challan numbers &amp; invoices</p>
+                    </div>
+                    <button type="button" onClick={() => { setJobPrefill(null); setIsAddJobOpen(true); }} className="btn-primary-orange">
+                      <Plus style={{ width: 15, height: 15 }} /> Record Operation
                     </button>
-                    <button 
-                      onClick={() => setIsAddJobOpen(true)}
-                      className="amount-chip-btn"
-                      style={{ background: '#2563eb', color: '#ffffff', borderColor: '#2563eb' }}
-                    >
-                      + New Khata Bill
-                    </button>
+                  </div>
+
+                  <div className="dark-header-table-wrap">
+                    <div className="data-table-scroll">
+                      <table className="ops-table">
+                        <thead>
+                          <tr>
+                            <th>Date / Challan</th>
+                            <th>Client &amp; Site</th>
+                            <th>Machine &amp; Operator</th>
+                            <th>Implement &amp; Metric</th>
+                            <th>Meter</th>
+                            <th>Amount</th>
+                            <th>Invoice</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredJobs.length === 0 ? (
+                            <tr><td colSpan={7} style={{ textAlign: 'center', padding: 36, color: '#64748b' }}>No operations recorded yet.</td></tr>
+                          ) : (
+                            filteredJobs.map(job => {
+                              const customerObj = customers.find(c => c.id === job.customerId || c.name.toLowerCase() === job.customer.toLowerCase()) || {
+                                name: job.customer,
+                                village: job.fieldLocation || 'Site',
+                                phone: '',
+                                balance: job.totalAmount,
+                                mandiDay: 'Monday'
+                              };
+                              return (
+                                <tr key={job.id}>
+                                  <td>
+                                    <div style={{ fontWeight: 700 }}>{job.date}</div>
+                                    <div style={{ fontSize: '0.7rem', color: '#64748b', fontFamily: 'var(--font-mono)' }}>
+                                      {job.time} {job.challanNo ? `• #${job.challanNo}` : ''}
+                                    </div>
+                                  </td>
+                                  <td>
+                                    <div style={{ fontWeight: 700, color: '#14171a' }}>{job.customer}</div>
+                                    <div style={{ fontSize: '0.7rem', color: '#059669', display: 'flex', alignItems: 'center', gap: 3 }}>
+                                      <CheckCircle2 style={{ width: 11, height: 11 }} /> {job.fieldLocation}
+                                    </div>
+                                  </td>
+                                  <td>
+                                    <div style={{ fontWeight: 700 }}>{job.machine}</div>
+                                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Op: {job.driver}</div>
+                                  </td>
+                                  <td>
+                                    <div>{job.implement}</div>
+                                    <div style={{ fontSize: '0.7rem', color: '#64748b', fontFamily: 'var(--font-mono)' }}>
+                                      {job.units} {getUnitSuffix(job.billingType)} @ ₹{job.rate}
+                                    </div>
+                                  </td>
+                                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem' }}>
+                                    {job.startMeter} → {job.endMeter}
+                                  </td>
+                                  <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#0f3d33' }}>
+                                    ₹{Number(job.totalAmount || 0).toLocaleString('en-IN')}
+                                  </td>
+                                  <td>
+                                    <button type="button" onClick={() => openWhatsAppModal(customerObj, job)} className="btn-outline-clean" style={{ padding: '4px 9px', fontSize: '0.7rem' }}>
+                                      <Share2 style={{ width: 11, height: 11, color: '#059669' }} /> WhatsApp
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
+              )}
 
-                <div className="transaction-list-card">
-                  {filteredCustomers.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '36px 16px', color: '#64748b' }}>
-                      <Users style={{ width: 36, height: 36, margin: '0 auto 10px', color: '#94a3b8' }} />
-                      <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#334155' }}>
-                        {language === 'hi' ? 'कोई किसान खाता नहीं मिला' : 'No Farmer Accounts Found'}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', marginTop: 4, marginBottom: 14 }}>
-                        {language === 'hi' ? 'नया किसान जोड़ने के लिए नीचे दिए बटन पर क्लिक करें' : 'Click the button below to register a farmer and manage their ledger'}
-                      </div>
-                      <button 
-                        onClick={() => setIsAddCustomerOpen(true)}
-                        className="amount-chip-btn"
-                        style={{ background: '#2563eb', color: '#ffffff', borderColor: '#2563eb', padding: '6px 14px' }}
-                      >
-                        + {language === 'hi' ? 'किसान जोड़ें' : 'Add Farmer'}
-                      </button>
-                    </div>
-                  ) : (
-                    filteredCustomers.map((customer) => {
-                      const creditPct = Math.min(100, Math.round((customer.balance / customer.creditLimit) * 100));
-                      const isHighRisk = customer.trustScore < 70 || creditPct > 85;
-
-                      return (
-                        <div key={customer.id} className="transaction-row-item">
-                          <div className="transaction-left-group">
-                            <div className="trans-icon-box trans-icon-blue" style={{ fontWeight: 800 }}>
-                              {customer.name.charAt(0)}
-                            </div>
-                            <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <span className="trans-title">{customer.name}</span>
-                                <span className={customer.trustScore >= 80 ? 'badge-soft-green' : 'badge-soft-amber'} style={{ padding: '1px 6px', borderRadius: 999, fontSize: '0.65rem', fontWeight: 700 }}>
-                                  {customer.trustScore}% Trust
-                                </span>
-                              </div>
-                              <div className="trans-subtitle">
-                                {customer.village} • +91 {customer.phone}
-                              </div>
-                              <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: 2 }}>
-                                Limit: ₹{customer.creditLimit.toLocaleString('en-IN')} ({creditPct}% used)
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="trans-right-amount">
-                            <div className="trans-amount-bold" style={{ color: isHighRisk ? '#dc2626' : '#0f172a' }}>
-                              ₹{customer.balance.toLocaleString('en-IN')}
-                            </div>
-                            <span style={{ fontSize: '0.68rem', color: '#64748b' }}>Balance Due</span>
-                            <div style={{ display: 'flex', gap: 4, marginTop: 4, justifyContent: 'flex-end' }}>
-                              <button
-                                onClick={() => openKhataModal(customer)}
-                                style={{ padding: '4px 8px', borderRadius: 6, background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#334155', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}
-                              >
-                                Ledger
-                              </button>
-                              <button
-                                onClick={() => openWhatsAppModal(customer)}
-                                style={{ padding: '4px 8px', borderRadius: 6, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#059669', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 3 }}
-                              >
-                                <Share2 style={{ width: 11, height: 11 }} /> WhatsApp
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* VIEW TAB 3: ALL FIELD LOGS */}
-            {activeTab === 'jobs' && (
-              <div className="app-section">
-                <div className="section-header-row">
-                  <div>
-                    <h2 className="section-main-title">{language === 'hi' ? 'खेत कार्य लॉग' : 'Field Work Operations'}</h2>
-                    <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                      {language === 'hi' ? 'घंटे-मीटर रीडिंग, इंप्लीमेंट दर और जियोटैग साक्ष्य' : 'Hour-meter logs, implement rates, and geotag proof'}
-                    </p>
-                  </div>
-                  <button 
-                    onClick={() => setIsAddJobOpen(true)}
-                    className="amount-chip-btn"
-                    style={{ background: '#2563eb', color: '#ffffff', borderColor: '#2563eb' }}
-                  >
-                    + {language === 'hi' ? 'कार्य दर्ज करें' : 'Record Operation'}
-                  </button>
-                </div>
-
-                <div className="transaction-list-card">
-                  {filteredJobs.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '36px 16px', color: '#64748b' }}>
-                      <Tractor style={{ width: 36, height: 36, margin: '0 auto 10px', color: '#94a3b8' }} />
-                      <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#334155' }}>
-                        {language === 'hi' ? 'कोई खेत कार्य दर्ज नहीं है' : 'No Field Operations Logged'}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', marginTop: 4, marginBottom: 14 }}>
-                        {language === 'hi' ? 'ट्रैक्टर कार्य रिकॉर्ड करने के लिए नीचे क्लिक करें' : 'Click the button below to record field work hours and rates'}
-                      </div>
-                      <button 
-                        onClick={() => setIsAddJobOpen(true)}
-                        className="amount-chip-btn"
-                        style={{ background: '#2563eb', color: '#ffffff', borderColor: '#2563eb', padding: '6px 14px' }}
-                      >
-                        + {language === 'hi' ? 'कार्य दर्ज करें' : 'Record Operation'}
-                      </button>
-                    </div>
-                  ) : (
-                    filteredJobs.map((job) => {
-                      const customerObj = customers.find(c => c.name.toLowerCase() === job.customer.toLowerCase()) || {
-                        name: job.customer,
-                        village: job.village || 'Field',
-                        phone: '',
-                        balance: job.totalAmount
-                      };
-
-                      return (
-                        <div key={job.id} className="transaction-row-item">
-                          <div className="transaction-left-group">
-                            <div className="trans-icon-box trans-icon-green">
-                              <Tractor style={{ width: 22, height: 22 }} />
-                            </div>
-                            <div>
-                              <div className="trans-title">{job.customer}</div>
-                              <div className="trans-subtitle">
-                                {job.machine} • {job.implement}
-                              </div>
-                              <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: 2, fontFamily: 'var(--font-mono)' }}>
-                                Meter: {job.startMeter} → {job.endMeter} ({job.units} {job.billingType === 'Per Hour' ? 'hrs' : 'acres'})
-                              </div>
-                              <div style={{ fontSize: '0.65rem', color: '#059669', display: 'flex', alignItems: 'center', gap: 3, marginTop: 2 }}>
-                                <CheckCircle2 style={{ width: 11, height: 11 }} /> {job.gpsCoords}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="trans-right-amount">
-                            <div className="trans-amount-bold trans-amount-credit">
-                              + ₹{job.totalAmount.toLocaleString('en-IN')}
-                            </div>
-                            <span style={{ fontSize: '0.68rem', color: '#64748b' }}>{job.date}</span>
-                            <div style={{ marginTop: 4 }}>
-                              <button
-                                onClick={() => openWhatsAppModal(customerObj, job)}
-                                style={{ padding: '4px 8px', borderRadius: 6, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#059669', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                              >
-                                <Share2 style={{ width: 11, height: 11 }} /> WhatsApp
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* VIEW TAB 4: DIESEL AUDIT & THEFT DETECTOR */}
-            {activeTab === 'diesel' && (
-              <div className="app-section">
-                <div className="section-header-row">
-                  <div>
-                    <h2 className="section-main-title">{language === 'hi' ? 'डीजल ऑडिट व चोरी निवारण' : 'Fuel Audit & Siphon Detection'}</h2>
-                    <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                      {language === 'hi' ? 'ईंधन खपत मानक, पेट्रोल पंप रसीद और असामान्य खपत अलर्ट' : 'Consumption benchmarks, pump receipts, and burn rate anomaly alerts'}
-                    </p>
-                  </div>
-                  <button 
-                    onClick={() => setIsAddDieselOpen(true)}
-                    className="amount-chip-btn"
-                    style={{ background: '#f59e0b', color: '#ffffff', borderColor: '#f59e0b' }}
-                  >
-                    + {language === 'hi' ? 'डीजल पर्ची' : 'Log Fuel Slip'}
-                  </button>
-                </div>
-
-                <div className="transaction-list-card">
-                  {dieselLogs.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '36px 16px', color: '#64748b' }}>
-                      <Fuel style={{ width: 36, height: 36, margin: '0 auto 10px', color: '#f59e0b' }} />
-                      <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#334155' }}>
-                        {language === 'hi' ? 'कोई डीजल पर्ची दर्ज नहीं है' : 'No Fuel Slips Logged'}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', marginTop: 4, marginBottom: 14 }}>
-                        {language === 'hi' ? 'पेट्रोल पंप से डीजल भराई दर्ज करने के लिए नीचे क्लिक करें' : 'Click the button below to log fuel fills and audit burn rates'}
-                      </div>
-                      <button 
-                        onClick={() => setIsAddDieselOpen(true)}
-                        className="amount-chip-btn"
-                        style={{ background: '#f59e0b', color: '#ffffff', borderColor: '#f59e0b', padding: '6px 14px' }}
-                      >
-                        + {language === 'hi' ? 'डीजल पर्ची' : 'Log Fuel Slip'}
-                      </button>
-                    </div>
-                  ) : (
-                    dieselLogs.map((log) => (
-                      <div key={log.id} className="transaction-row-item">
-                        <div className="transaction-left-group">
-                          <div className={`trans-icon-box ${log.anomalyAlert ? 'trans-icon-purple' : 'trans-icon-amber'}`}>
-                            <Fuel style={{ width: 22, height: 22 }} />
-                          </div>
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <span className="trans-title">{log.machine}</span>
-                              <span className={log.anomalyAlert ? 'badge-soft-rose' : 'badge-soft-green'} style={{ padding: '1px 6px', borderRadius: 999, fontSize: '0.65rem', fontWeight: 700 }}>
-                                {log.anomalyAlert ? 'Theft Alert' : 'Normal Burn'}
-                              </span>
-                            </div>
-                            <div className="trans-subtitle">
-                              {log.pumpName} • Meter: {log.meterReadingAtFill} hrs
-                            </div>
-                            <div style={{ fontSize: '0.72rem', color: log.anomalyAlert ? '#dc2626' : '#059669', fontWeight: 600, marginTop: 2 }}>
-                              {log.consumptionStatus}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="trans-right-amount">
-                          <div className="trans-amount-bold" style={{ color: '#0f172a' }}>
-                            ₹{log.totalCost.toLocaleString('en-IN')}
-                          </div>
-                          <span style={{ fontSize: '0.72rem', color: '#d97706', fontWeight: 700 }}>{log.liters} L</span>
-                          <div style={{ fontSize: '0.68rem', color: '#64748b', marginTop: 2 }}>{log.date}</div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* VIEW TAB 5: FLEET HEALTH */}
-            {activeTab === 'fleet' && (
-              <div className="app-section">
-                <FleetHealthView 
+              {/* TAB: BOOKINGS CALENDAR */}
+              {activeTab === 'bookings' && (
+                <BookingsView
+                  bookings={bookings}
                   machines={machines}
-                  onAddServiceNote={() => alert("Service note logged")}
-                  onOpenAddMachine={() => setIsAddMachineOpen(true)}
+                  customers={customers}
+                  drivers={drivers}
+                  onAddBooking={handleSaveBooking}
+                  onUpdateBookingStatus={handleUpdateBookingStatus}
+                  onConvertToJob={(booking) => {
+                    setJobPrefill({
+                      bookingId: booking.id,
+                      customerId: booking.customerId,
+                      machineId: booking.machineId,
+                      implement: booking.implement,
+                      billingType: booking.billingType,
+                      units: booking.estimatedUnits,
+                      rate: booking.estimatedUnits > 0 ? Math.round(booking.estimatedAmount / booking.estimatedUnits) : 1100,
+                      fieldLocation: booking.siteLocation,
+                      driver: booking.driverName
+                    });
+                    setIsAddJobOpen(true);
+                  }}
                 />
-              </div>
-            )}
+              )}
 
-          </div>
-        )}
+              {/* TAB: FLEET & SPARES */}
+              {activeTab === 'fleet' && (
+                <FleetHealthView
+                  machines={machines}
+                  jobs={jobs}
+                  dieselLogs={dieselLogs}
+                  maintenanceLogs={maintenanceLogs}
+                  onOpenAddMachine={() => setIsAddMachineOpen(true)}
+                  onOpenAddMaintenance={(mId) => { setMaintMachineId(mId || ''); setIsAddMaintOpen(true); }}
+                  onOpenAddDiesel={() => setIsAddDieselOpen(true)}
+                  onChangeMachineStatus={handleChangeMachineStatus}
+                />
+              )}
 
-        </div>
+              {/* TAB: DIESEL AUDIT */}
+              {activeTab === 'diesel' && (
+                <div>
+                  <div className="page-title-bar">
+                    <div>
+                      <h2 className="page-heading">Diesel Audit &amp; Siphon Theft Detector</h2>
+                      <p className="page-subheading">
+                        Verified pump slips, tank overflow detection &amp; L/hr or km/L variance alerts
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => setIsAddDieselOpen(true)} className="btn-primary-orange">
+                      <Fuel style={{ width: 15, height: 15 }} /> + Log Fuel Slip
+                    </button>
+                  </div>
 
-        {/* Floating Bottom Navigation Bar (Matching Reference) */}
-        <div className="floating-bottom-nav">
-          <button 
-            onClick={() => setActiveTab('overview')}
-            className={`bottom-nav-item ${activeTab === 'overview' ? 'active' : ''}`}
-          >
-            <HomeIcon style={{ width: 20, height: 20 }} />
-            <span>Dashboard</span>
+                  <div className="dark-header-table-wrap">
+                    <div className="data-table-scroll">
+                      <table className="ops-table">
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Equipment</th>
+                            <th>Pump / Bowser</th>
+                            <th>Qty &amp; Meter</th>
+                            <th>Audit Status</th>
+                            <th>Cost</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dieselLogs.length === 0 ? (
+                            <tr><td colSpan={6} style={{ textAlign: 'center', padding: 36, color: '#64748b' }}>No diesel slips logged yet.</td></tr>
+                          ) : (
+                            dieselLogs.map(log => (
+                              <tr key={log.id}>
+                                <td>{log.date}</td>
+                                <td style={{ fontWeight: 700, color: '#14171a' }}>{log.machine}</td>
+                                <td>{log.pumpName || 'Diesel Bunk'}</td>
+                                <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>
+                                  <strong>{log.liters} L</strong> @ ₹{log.pricePerLiter} • Meter: {log.meterReadingAtFill}
+                                </td>
+                                <td>
+                                  <span className={log.anomalyAlert ? 'badge-soft-rose' : 'badge-soft-green'} style={{ padding: '2px 8px', borderRadius: 999, fontSize: '0.68rem', fontWeight: 700 }}>
+                                    {log.anomalyAlert ? 'Theft / Anomaly Alert' : 'Normal Burn'}
+                                  </span>
+                                  <div style={{ fontSize: '0.7rem', color: log.anomalyAlert ? '#dc2626' : '#059669', marginTop: 2 }}>
+                                    {log.consumptionStatus}
+                                  </div>
+                                </td>
+                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 800 }}>
+                                  ₹{Number(log.totalCost || 0).toLocaleString('en-IN')}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: OPERATORS & BHATTA */}
+              {activeTab === 'operators' && (
+                <OperatorsView
+                  drivers={drivers}
+                  driverLogs={driverLogs}
+                  machines={machines}
+                  onAddDriver={handleSaveDriver}
+                  onDriverAction={handleDriverAction}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Nav (only <= 1024px) */}
+      {currentRole !== 'driver' && (
+        <nav className="mobile-bottom-dock">
+          <button type="button" onClick={() => setActiveTab('overview')} className={`bottom-nav-item ${activeTab === 'overview' ? 'active' : ''}`}>
+            <LayoutDashboard style={{ width: 19, height: 19 }} />
+            <span>Home</span>
           </button>
-
-          <button 
-            onClick={() => setActiveTab('khata')}
-            className={`bottom-nav-item ${activeTab === 'khata' ? 'active' : ''}`}
-          >
-            <Users style={{ width: 20, height: 20 }} />
+          <button type="button" onClick={() => setActiveTab('khata')} className={`bottom-nav-item ${activeTab === 'khata' ? 'active' : ''}`}>
+            <Users style={{ width: 19, height: 19 }} />
             <span>Khata</span>
           </button>
-
-          {/* Elevated Circular Center Action Button matching Reference UI */}
-          <button 
-            onClick={() => setIsAddJobOpen(true)}
-            className="floating-center-add-btn"
-            title="Record New Job"
-          >
-            <Plus style={{ width: 26, height: 26 }} />
+          <button type="button" onClick={() => { setJobPrefill(null); setIsAddJobOpen(true); }} className="floating-center-add-btn" title="Record Operation">
+            <Plus style={{ width: 22, height: 22 }} />
           </button>
-
-          <button 
-            onClick={() => setActiveTab('fleet')}
-            className={`bottom-nav-item ${activeTab === 'fleet' ? 'active' : ''}`}
-          >
-            <Tractor style={{ width: 20, height: 20 }} />
+          <button type="button" onClick={() => setActiveTab('fleet')} className={`bottom-nav-item ${activeTab === 'fleet' ? 'active' : ''}`}>
+            <Truck style={{ width: 19, height: 19 }} />
             <span>Fleet</span>
           </button>
-
-          <button 
-            onClick={() => setIsBankReportOpen(true)}
-            className="bottom-nav-item"
-          >
-            <BarChart3 style={{ width: 20, height: 20 }} />
+          <button type="button" onClick={() => setIsBankReportOpen(true)} className="bottom-nav-item">
+            <Landmark style={{ width: 19, height: 19 }} />
             <span>Reports</span>
           </button>
-        </div>
-
-      </div>
+        </nav>
+      )}
 
       {/* Modals */}
       <VoiceAssistantModal
         isOpen={isVoiceOpen}
         onClose={() => setIsVoiceOpen(false)}
-        onApplyJobFromOcr={(parsedJob) => {
-          handleSaveJob({
-            id: `job-ocr-${Date.now()}`,
-            date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            customer: parsedJob.customer,
-            machine: parsedJob.machine,
-            driver: 'Sukhwinder Singh',
-            implement: parsedJob.implement,
-            billingType: 'Per Hour',
-            rate: parsedJob.rate,
-            units: parsedJob.units,
-            totalAmount: parsedJob.totalAmount,
-            startMeter: parsedJob.startMeter,
-            endMeter: parsedJob.endMeter,
-            fieldLocation: parsedJob.fieldLocation,
-            gpsVerified: true,
-            gpsCoords: "22.7533° N, 78.3582° E (OCR Geotag)",
-            hasPhotoProof: true,
-            isPaid: false,
-            signatureVerified: true,
-          });
+        customers={customers}
+        machines={machines}
+        jobs={jobs}
+        dieselLogs={dieselLogs}
+        maintenanceLogs={maintenanceLogs}
+        bookings={bookings}
+        onOpenPrefilledJob={(prefill) => {
+          setIsVoiceOpen(false);
+          setJobPrefill(prefill);
+          setIsAddJobOpen(true);
         }}
       />
 
@@ -1098,6 +1154,7 @@ export default function Home() {
         customer={selectedCustomerForBill}
         job={selectedJobForBill}
         isOpen={!!selectedCustomerForBill}
+        businessProfile={businessProfile}
         onClose={() => {
           setSelectedCustomerForBill(null);
           setSelectedJobForBill(null);
@@ -1106,17 +1163,17 @@ export default function Home() {
 
       <AddJobModal
         isOpen={isAddJobOpen}
-        onClose={() => setIsAddJobOpen(false)}
+        onClose={() => { setIsAddJobOpen(false); setJobPrefill(null); }}
         machines={machines}
         customers={customers}
         drivers={drivers}
+        prefillData={jobPrefill}
         onSaveJob={handleSaveJob}
         onAddCustomer={handleSaveCustomer}
         onAddMachine={handleSaveMachine}
         onAddDriver={handleSaveDriver}
       />
 
-      {/* Add Farmer / Customer Modal */}
       <AddCustomerModal
         isOpen={isAddCustomerOpen}
         onClose={() => setIsAddCustomerOpen(false)}
@@ -1127,7 +1184,25 @@ export default function Home() {
         isOpen={isAddDieselOpen}
         onClose={() => setIsAddDieselOpen(false)}
         machines={machines}
+        dieselLogs={dieselLogs}
         onSaveDiesel={handleSaveDiesel}
+      />
+
+      <AddMachineModal
+        isOpen={isAddMachineOpen}
+        onClose={() => setIsAddMachineOpen(false)}
+        onSaveMachine={handleSaveMachine}
+        machines={machines}
+        drivers={drivers}
+        onAddDriver={handleSaveDriver}
+      />
+
+      <AddMaintenanceModal
+        isOpen={isAddMaintOpen}
+        onClose={() => setIsAddMaintOpen(false)}
+        machines={machines}
+        preselectedMachineId={maintMachineId}
+        onSaveMaintenance={handleSaveMaintenance}
       />
 
       <BankReportModal
@@ -1138,40 +1213,32 @@ export default function Home() {
         jobs={jobs}
         dieselLogs={dieselLogs}
         drivers={drivers}
+        maintenanceLogs={maintenanceLogs}
+        businessProfile={businessProfile}
       />
 
-      {/* Add Machine Modal */}
-      <AddMachineModal
-        isOpen={isAddMachineOpen}
-        onClose={() => setIsAddMachineOpen(false)}
-        onSaveMachine={handleSaveMachine}
-        drivers={drivers}
-        onAddDriver={handleSaveDriver}
-      />
-
-      {/* Settings & Account Switch Modal */}
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         onOpenConfig={() => setIsSupabaseConfigOpen(true)}
         currentRole={currentRole}
         setRole={setRole}
+        businessProfile={businessProfile}
+        onSaveBusinessProfile={handleSaveBusinessProfile}
+        onLoadDemoData={handleLoadDemoData}
       />
 
-      {/* Supabase Database Connection & Configuration Modal */}
       <SupabaseConfigModal
         isOpen={isSupabaseConfigOpen}
         onClose={() => setIsSupabaseConfigOpen(false)}
       />
 
-      {/* SQLite Database Information & Stats Modal */}
       <SqliteInfoModal
         isOpen={isSqliteInfoOpen}
         onClose={() => setIsSqliteInfoOpen(false)}
         onOpenSupabaseConfig={() => setIsSupabaseConfigOpen(true)}
         onRefreshData={refreshFromSqlite}
       />
-
     </div>
   );
 }
